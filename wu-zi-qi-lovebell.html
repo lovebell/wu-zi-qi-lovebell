@@ -489,7 +489,7 @@
         <p>暂时封盘：下到半途有事离开，打开「历史对局」下方的「暂时封盘」开关即可封盘——棋盘被遮罩锁定，双方计时暂停，落子、悔棋、认输、复盘、切换模式与重新开始都不能操作。封盘的同时，当前对局（棋子、棋谱、悔棋记录、双方已用时、模式与难度、轮到谁走）连同封盘状态会保存到这台设备的浏览器里。回来后关掉开关解封，计时从封盘处续走、轮到谁还是谁，接着下即可；解封只是解除封盘标记，不会删掉保存，这局会作为进行中的对局继续自动保存。就算中途刷新或关掉了页面，重新打开后棋盘会自动恢复成封盘时的样子（仍是封盘状态），关掉封盘开关继续下。终局之后也可以封盘锁定棋盘：那局的棋谱已经自动存入「历史对局」并保存，刷新后仍在，封盘遮罩上会写明这一点。删除某条历史记录或清空全部历史，只影响历史对局，不会删掉正在进行的对局；换一台设备或换一个浏览器打开则看不到这些保存。</p>
       </div>
 
-      <p class="version">五子棋 · 版本 V1.0 Lovebell版</p>
+      <p class="version">五子棋 · 版本 V1.1 Lovebell版</p>
     </div>
 
     <script>
@@ -1022,6 +1022,7 @@
           if (!storageWritable()) showSaveError();
         }
         function setSealed(on) {
+          if (thinking) return;
           on = !!on;
           if (on === sealed) { updateSealUI(); return; }
           if (on) {
@@ -1474,6 +1475,7 @@
           thinkGen++;
           thinking = false;
           stopThinkUI();
+          clearPending();
           if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
           board = [];
           for (var by = 0; by < N; by++) {
@@ -2262,7 +2264,7 @@
           }
           if (searchAbort) return 0;
           var P = current, Q = P === BLACK ? WHITE : BLACK;
-          var key = zob1 + ',' + zob2;
+          var key = zob1 + ',' + zob2 + ',' + P;
           var ent = tt.get(key), ttMove = null;
           if (ent) {
             ttMove = ent.best;
@@ -2463,20 +2465,25 @@
         }
 
         var thinkTimer = null, thinkStart = 0;
-        function startThinkUI() {
+        function startThinkUI(showTimer) {
           thinking = true;
           thinkStart = Date.now();
           document.getElementById('restartBtn').disabled = true;
           modeAi.disabled = true;
           mode2p.disabled = true;
           for (var i = 0; i < diffBtns.length; i++) diffBtns[i].disabled = true;
+          if (sealSwitch) sealSwitch.disabled = true;
           updateStatus();
-          turnText.textContent = '电脑思考中… 已思考 0 秒';
-          thinkTimer = setInterval(function () {
-            if (!isAiTurn()) { stopThinkUI(); return; }
-            var s = Math.floor((Date.now() - thinkStart) / 1000);
-            turnText.textContent = '电脑思考中… 已思考 ' + s + ' 秒';
-          }, 500);
+          if (showTimer === false) {
+            turnText.textContent = '电脑思考中…';
+          } else {
+            turnText.textContent = '电脑思考中… 已思考 0 秒';
+            thinkTimer = setInterval(function () {
+              if (!isAiTurn()) { stopThinkUI(); return; }
+              var s = Math.floor((Date.now() - thinkStart) / 1000);
+              turnText.textContent = '电脑思考中… 已思考 ' + s + ' 秒';
+            }, 500);
+          }
         }
         function stopThinkUI() {
           if (thinkTimer) { clearInterval(thinkTimer); thinkTimer = null; }
@@ -2486,6 +2493,7 @@
             modeAi.disabled = false;
             mode2p.disabled = false;
             for (var i = 0; i < diffBtns.length; i++) diffBtns[i].disabled = false;
+            if (sealSwitch) sealSwitch.disabled = false;
             if (sealed) updateSealUI();   // 思考中封盘的，思考结束也别把锁定解开
           }
         }
@@ -2494,7 +2502,9 @@
           if (gameOver || mode !== 'ai') return;
           var gen = thinkGen;
           thinkBaseLen = history.length;
-          if (difficulty === 'zushi') startThinkUI();
+          if (difficulty === 'lovebell' && !lovebellPick) drawLovebell();
+          var isAsyncThink = (difficulty === 'zushi' || lovebellPick === 'zushi');
+          if (isAsyncThink) startThinkUI(difficulty === 'zushi');
           var r = computeAnyMove();
           if (r && typeof r.then === 'function') {
             r.then(function (m) {
@@ -2597,6 +2607,7 @@
           antiMistouch = !antiMistouch;
           antiMistouchSwitch.setAttribute('aria-checked', antiMistouch ? 'true' : 'false');
           if (!antiMistouch) { clearPending(); draw(); }
+          persistState();
         });
         sealSwitch.addEventListener('click', function () { setSealed(!sealed); });
         document.getElementById('sealUnsealBtn').addEventListener('click', function () { setSealed(false); });
