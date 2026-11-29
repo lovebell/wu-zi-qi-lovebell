@@ -266,6 +266,14 @@
       }
       .banner.show { display: block; }
 
+      .save-error {
+        margin-bottom: 14px;
+        background: var(--accent); color: var(--accent-ink);
+        border-radius: 10px; padding: 10px 14px;
+        font-size: 14px; font-weight: 600; text-align: center;
+      }
+      .save-error[hidden] { display: none; }
+
       /* toggle switches （防误触 / 封盘） — 位于历史对局下方 */
       .toggles-below { display: grid; gap: 12px; margin-top: 16px; }
       .toggles-below .toggle-row { display: flex; gap: 10px; align-items: center; }
@@ -334,6 +342,8 @@
 
       <div class="banner" id="banner" role="status"></div>
 
+      <div class="save-error" id="saveError" role="alert" hidden>保存失败：浏览器没能保存对局进度（存储不可用或空间不足），刷新页面后进行中的对局和历史对局可能丢失。</div>
+
       <div class="status">
         <div class="turn"><span class="dot black" id="turnDot"></span><span id="turnText" aria-live="polite">轮到黑棋落子</span></div>
         <div class="moves">第 <span id="moveCount">0</span> 手</div>
@@ -351,11 +361,11 @@
           <span class="seg-label">难度</span>
           <div class="seg" role="group" aria-label="电脑难度">
             <button type="button" data-diff="easy" aria-pressed="false">简单</button>
-            <button type="button" data-diff="normal" aria-pressed="true">普通</button>
+            <button type="button" data-diff="normal" aria-pressed="false">普通</button>
             <button type="button" data-diff="hard" aria-pressed="false">困难</button>
             <button type="button" data-diff="master" aria-pressed="false">大师</button>
             <button type="button" data-diff="zushi" aria-pressed="false">祖师</button>
-            <button type="button" data-diff="daimeng" aria-pressed="false">呆萌</button>
+            <button type="button" data-diff="lovebell" aria-pressed="true">Lovebell</button>
           </div>
         </div>
         <div class="row">
@@ -397,7 +407,7 @@
         <div class="seal-overlay" id="sealOverlay" hidden>
           <div class="seal-card">
             <div class="seal-title">已封盘</div>
-            <p class="seal-desc">对局已暂停，双方计时停止，棋盘已锁定，本局已保存到这台设备的浏览器里，刷新页面后可到「历史对局」恢复。<br />关掉「历史对局」下方的「暂时封盘」开关，即可从这里继续对局。</p>
+            <p class="seal-desc" id="sealDesc">对局已暂停，双方计时停止，棋盘已锁定，本局已保存到这台设备的浏览器里，刷新页面后会自动恢复（仍是封盘状态）。<br />关掉「历史对局」下方的「暂时封盘」开关，即可从这里继续对局。</p>
             <button type="button" class="btn primary" id="sealUnsealBtn" style="margin-top:12px">解封，继续对局</button>
           </div>
         </div>
@@ -447,7 +457,7 @@
           <span class="grow"></span>
           <button type="button" class="btn small del" id="clearPastBtn" style="display:none">清空全部</button>
         </div>
-        <div class="past-list" id="pastList"><span class="record-empty">一局结束或中途重开后，那局的棋谱会自动存到这里，本页打开期间随时可查看、复制。未结束的对局可点「继续对弈」载入棋盘接着下；封盘保存的对局会留在这台设备的浏览器里，刷新页面后仍在这里，点「恢复封盘局」接着下；不需要的记录可点「删除」，或点上方「清空全部」一次删完。</span></div>
+        <div class="past-list" id="pastList"><span class="record-empty">一局结束或中途重开后，那局的棋谱会自动存到这里，并保存在这台设备的浏览器里，刷新或关闭页面后再回来仍在，随时可查看、复制。未结束的对局可点「继续对弈」载入棋盘接着下；不需要的记录可点「删除」，或点上方「清空全部」一次删完。</span></div>
         <pre class="past-view" id="pastView"></pre>
       </div>
 
@@ -462,7 +472,7 @@
         <div class="row toggle-row">
           <div class="toggle-info grow">
             <span class="toggle-title">暂时封盘</span>
-            <span class="toggle-desc">下到半途有事离开时打开：棋盘立即锁定、双方计时暂停，落子、悔棋、认输、复盘与重开都不能操作。封盘的同时会把当前对局保存到这台设备的浏览器里，刷新或关掉页面再回来，也能在上方「历史对局」里点「恢复封盘局」接着下。回来后关掉开关，从封盘处原样继续对局。</span>
+            <span class="toggle-desc">下到半途有事离开时打开：棋盘立即锁定、双方计时暂停，落子、悔棋、认输、复盘与重开都不能操作。每一步落子都会自动保存到这台设备的浏览器里，封盘会连封盘状态一起保存；刷新或关掉页面再回来，棋盘会自动恢复（仍是封盘状态）。回来后关掉开关，从封盘处原样继续对局；解封不会删掉保存，这局会作为进行中的对局继续自动保存。</span>
           </div>
           <button type="button" class="switch" id="sealSwitch" role="switch" aria-checked="false" aria-label="暂时封盘开关"><span class="knob"></span></button>
         </div>
@@ -471,15 +481,15 @@
       <div class="rules">
         <p>玩法：人机对战时你执黑先行，点击（或轻触）棋盘交叉点落子，任意方向先连成五子即胜，长连（六子以上）同样算胜。</p>
         <p>悔棋在人机模式下一次撤回两手；每次悔棋都会在棋谱里留下一条记录，写明撤回的是哪几手，复制棋谱时也会带上。切换模式、难度或重新开始都会清空当前棋局，比分保留；清空之前，那局的棋谱会自动存入「历史对局」，不会丢。</p>
-        <p>电脑棋力分六档：简单只看一步、偶尔走神；普通推演三步；困难四步；大师五步；祖师是最高强度，另有连续冲四（VCT）杀招搜索（深至十五层）、置换表与限时迭代加深，迭代加深目标二十层，每步最多思考约十五秒，思考时页面保持响应并显示已思考秒数；候选点生成带隔子棋形感知，断三、跳四这类造双三、四三的点不会被粗筛剪掉，静止搜索会追踪双三/四三组合威胁，对方造活三时根节点必留最好的堵点；呆萌是娱乐档：每局开始时从简单、普通、困难、大师四档中随机抽一档作为本局棋力，整局按抽到的档位下，下一局重新抽。高难度会识别活四、冲四、活三、双三、四三等棋形，主动布下连环杀招，也会提前封堵你的杀棋。</p>
-        <p>每盘的落子会自动记成棋谱（坐标与棋盘上的行列号一致），悔棋会在棋谱里以虚线条标注撤回的手，终局后仍可查看；点「复制棋谱」可把整盘棋谱（含悔棋记录）复制成文字，发给助手复盘。输掉或下完一局后就算点了重新开始，上一局的棋谱也还在「历史对局」里，逐局列着结果、手数与时间，点「查看」看全文、点「复制棋谱」即可发给助手复盘；中途重开的局也会存档并标注未结束，点该局的「继续对弈」就能把棋盘原样载回来（棋子、棋谱、双方已用时、模式与难度一并恢复）接着下，载入时手头未存档的对局会先自动存入历史。不要的记录点「删除」逐条删掉，或点历史对局右上角「清空全部」一次删完。普通历史对局在本页打开期间保留，关闭或刷新页面后清空；只有封盘保存的对局例外，会留在这台设备的浏览器里，刷新后仍能在「历史对局」里恢复。</p>
+        <p>电脑棋力分六档：简单只看一步、偶尔走神；普通推演三步；困难四步；大师五步；祖师是最高强度，另有连续冲四（VCT）杀招搜索（深至十五层）、置换表与限时迭代加深，迭代加深目标二十层，每步最多思考约十五秒，思考时页面保持响应并显示已思考秒数；候选点生成带隔子棋形感知，断三、跳四这类造双三、四三的点不会被粗筛剪掉，静止搜索会追踪双三/四三组合威胁，对方造活三时根节点必留最好的堵点；Lovebell 是娱乐档：每局开始时从简单、普通、困难、大师、祖师五档中随机抽一档作为本局棋力，整局按抽到的档位下，下一局重新抽，界面上不会显示本局抽中了哪一档。高难度会识别活四、冲四、活三、双三、四三等棋形，主动布下连环杀招，也会提前封堵你的杀棋。</p>
+        <p>每盘的落子会自动记成棋谱（坐标与棋盘上的行列号一致），悔棋会在棋谱里以虚线条标注撤回的手，终局后仍可查看；点「复制棋谱」可把整盘棋谱（含悔棋记录）复制成文字，发给助手复盘。输掉或下完一局后就算点了重新开始，上一局的棋谱也还在「历史对局」里，逐局列着结果、手数与时间，点「查看」看全文、点「复制棋谱」即可发给助手复盘；中途重开的局也会存档并标注未结束，点该局的「继续对弈」就能把棋盘原样载回来（棋子、棋谱、双方已用时、模式与难度一并恢复）接着下，载入时手头未存档的对局会先自动存入历史。不要的记录点「删除」逐条删掉，或点历史对局右上角「清空全部」一次删完。每一步落子都会自动把进行中的对局与全部历史对局保存到这台设备的浏览器里：刷新或关闭页面后再回来，进行中的棋盘会自动恢复，历史对局也一条不少；换一台设备或换一个浏览器打开则看不到这些保存。若浏览器不允许保存，页面顶部会出现「保存失败」提示，这时刷新页面进度可能丢失。</p>
         <p>用时记录：每局单独计时，棋盘上方实时显示黑棋用时、白棋用时与本局总时长，轮到谁走谁的表在走（电脑思考的时间计入白棋）。计时从一方开始思考到落子为止，棋谱里每手后面都标着这一手的用时，棋谱标题行与复制出的棋谱都带双方总用时；历史对局里每局也列着双方用时。悔棋撤回的手用时一并退回不计，认输时认输前这一手的思考时间计入认输方，终局后停表；复盘期间计时暂停，退出复盘后续走。</p>
         <p>复盘：点「复盘一步」每点一次回退一手，棋盘只显示到那一手为止，棋谱里当前步高亮、之后的步变淡；点「前进一手」往后走一手，点「回到终局」回到最新局面继续下。也可以在「从第 N 步开始复盘」里填入步数（如 10），点「跳转」直接跳到第 10 手之后的局面再逐步回看。复盘不会删棋，退出后棋局原样恢复。</p>
         <p>防误触：打开「历史对局」下方的「防误触确认」开关后，黑棋落子分两步——先点棋盘选点，棋盘上出现带红圈的半透明预览子、棋盘下方出现确认栏，核对坐标无误后点「确认落子」才真正落下；选错了点「取消」，或直接改点棋盘上别的位置换一处。确认或取消之前这一步不计入棋谱、也不走计时之外的任何变化；等待确认期间计时照常（仍算这一步的思考时间）。双人对弈时双方落子都要确认，电脑落子不受影响。关掉开关即恢复一点即落子。</p>
-        <p>暂时封盘：下到半途有事离开，打开「历史对局」下方的「暂时封盘」开关即可封盘——棋盘被遮罩锁定，双方计时暂停，落子、悔棋、认输、复盘、切换模式与重新开始都不能操作。封盘的同时，当前对局（棋子、棋谱、悔棋记录、双方已用时、模式与难度、轮到谁走）会保存到这台设备的浏览器里。回来后关掉开关解封，计时从封盘处续走、轮到谁还是谁，接着下即可；就算中途刷新或关掉了页面，重新打开后到「历史对局」里找到标着「已封盘」的那一局，点「恢复封盘局」就能把棋盘原样载回来（载回时仍是封盘状态，再关掉封盘开关继续下）。解封、删除那条封盘记录或清空历史，都会删掉这份保存；换一台设备或换一个浏览器打开则看不到这份保存。同一时间只保存最近一次封盘的一局，再次封盘会覆盖上一份。</p>
+        <p>暂时封盘：下到半途有事离开，打开「历史对局」下方的「暂时封盘」开关即可封盘——棋盘被遮罩锁定，双方计时暂停，落子、悔棋、认输、复盘、切换模式与重新开始都不能操作。封盘的同时，当前对局（棋子、棋谱、悔棋记录、双方已用时、模式与难度、轮到谁走）连同封盘状态会保存到这台设备的浏览器里。回来后关掉开关解封，计时从封盘处续走、轮到谁还是谁，接着下即可；解封只是解除封盘标记，不会删掉保存，这局会作为进行中的对局继续自动保存。就算中途刷新或关掉了页面，重新打开后棋盘会自动恢复成封盘时的样子（仍是封盘状态），关掉封盘开关继续下。终局之后也可以封盘锁定棋盘：那局的棋谱已经自动存入「历史对局」并保存，刷新后仍在，封盘遮罩上会写明这一点。删除某条历史记录或清空全部历史，只影响历史对局，不会删掉正在进行的对局；换一台设备或换一个浏览器打开则看不到这些保存。</p>
       </div>
 
-      <p class="version">五子棋 · 版本 V1.0</p>
+      <p class="version">五子棋 · 版本 V1.0 Lovebell版</p>
     </div>
 
     <script>
@@ -523,6 +533,7 @@
         var pendingText = document.getElementById('pendingText');
         var pendingConfirmBtn = document.getElementById('pendingConfirmBtn');
         var pendingCancelBtn = document.getElementById('pendingCancelBtn');
+        var saveErrorEl = document.getElementById('saveError');
 
         var board, history, current, gameOver, winCells, hover, lastResult;
         // turnPlayer 是真实对局中轮到的一方，只由落子/悔棋/重开改变。
@@ -543,7 +554,7 @@
         var thinking = false, thinkGen = 0, thinkBaseLen = 0;
         var reviewPos = null; // null = live / at latest; otherwise 0..history.length = showing that many moves
         var mode = 'ai';           // 'ai' | '2p'
-        var difficulty = 'normal'; // 'easy' | 'normal' | 'hard' | 'master' | 'zushi' | 'daimeng'
+        var difficulty = 'lovebell'; // 'easy' | 'normal' | 'hard' | 'master' | 'zushi' | 'lovebell'（默认）
         var antiMistouch = false;  // 防误触：开启后人类落子先选点、再确认
         var pendingMove = null;    // 防误触待确认的选点 {x, y}，确认前不算落子
         var sealed = false;        // 暂时封盘：锁定棋盘并暂停计时
@@ -630,7 +641,7 @@
           winCells = null;
           reviewPos = null;
           lastResult = '';
-          daimengPick = null;   // new game: 呆萌 re-draws its tier
+          lovebellPick = null;   // new game: Lovebell re-draws its tier
           tt.clear();
           hover = null;
           if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
@@ -640,6 +651,7 @@
           updateStatus();
           updateClocks();
           draw();
+          persistState();
         }
 
         /* ---------- rendering ---------- */
@@ -845,15 +857,27 @@
         // 撤下待确认选点与已排队的电脑落子、遮罩锁盘，并禁用除解封开关外
         // 的全部对局操作；关掉：从冻结处续走计时，轮到电脑时接着让它走。
         //
-        // 封盘保存：封盘的同时把当前对局的结构化快照写入本机浏览器的
-        // localStorage（只存最近一次封盘的一局）。刷新/关页后重新打开，
-        // init 时把这份快照注入「历史对局」并标注「已封盘」，点
-        // 「恢复封盘局」即可经 loadPastGame 原样载回（载回后仍是封盘
-        // 状态，关掉封盘开关继续下）。解封、删除该条记录或清空历史
-        // 都会删掉这份保存。localStorage 不可用（隐私模式等）时静默
-        // 降级为原来的本页内封盘，不报错、不影响对局。
+        // 自动持久化：每一步落子（以及悔棋、认输、终局存档、封盘/解封、
+        // 删除/清空历史）后，都把「进行中的对局 + 全部历史对局」写入
+        // 本机浏览器的 localStorage（统一存放在 STORE_KEY）。刷新/关页
+        // 后重新打开，init 时自动把进行中的对局恢复到棋盘上（封盘的
+        // 连封盘状态一起恢复）、历史对局完整恢复。解封只改封盘标志，
+        // 不再删除保存——解封后这局就是进行中对局，继续自动保存。
+        // 写入失败（隐私模式、存储已满等）时页面顶部明示「保存失败」，
+        // 不再静默丢失。旧版只存封盘局的 SEALED_KEY 仅作迁移读取。
         var SEALED_KEY = 'wuziqi.sealedGame.v1';
-        function sealedSnapshot() {
+        var STORE_KEY = 'wuziqi.state.v2';
+        var stateLoaded = false;   // init 恢复完成前不回写，避免空状态覆盖存档
+        function showSaveError() { if (saveErrorEl) saveErrorEl.hidden = false; }
+        function hideSaveError() { if (saveErrorEl) saveErrorEl.hidden = true; }
+        function storageWritable() {
+          try {
+            localStorage.setItem('wuziqi.probe', '1');
+            localStorage.removeItem('wuziqi.probe');
+            return true;
+          } catch (e) { return false; }
+        }
+        function buildSnapshot() {
           var at = liveTotals();
           var movesData = [];
           for (var mi = 0; mi < history.length; mi++) {
@@ -871,20 +895,22 @@
           var now = new Date();
           function pad2(n) { return (n < 10 ? '0' : '') + n; }
           var text = recordText();
-          text += '\n状态：已封盘保存（' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +
-            pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '），刷新页面后可在「历史对局」里恢复';
+          if (sealed) {
+            text += '\n状态：已封盘保存（' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +
+              pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '），刷新页面后棋盘会自动恢复';
+          }
           return {
             text: text,
-            result: '已封盘',
-            finished: false,
-            sealed: true,
+            result: lastResult || (sealed ? '已封盘' : '未结束'),
+            finished: gameOver,
+            sealed: sealed,
             moves: history.length,
             movesData: movesData,
             undoData: undoData,
             turn: turnPlayer,
             mode: mode,
             difficulty: difficulty,
-            daimengPick: daimengPick,
+            lovebellPick: lovebellPick,
             blackMs: at.black,
             whiteMs: at.white,
             totalMs: at.total,
@@ -895,41 +921,105 @@
             savedAt: now.getTime()
           };
         }
-        function saveSealedGame() {
-          if (gameOver || !history) return;
-          try { localStorage.setItem(SEALED_KEY, JSON.stringify(sealedSnapshot())); } catch (e) { /* 存储不可用则只做本页封盘 */ }
-        }
         function clearSealedSave() {
           try { localStorage.removeItem(SEALED_KEY); } catch (e) {}
         }
-        function readSealedSave() {
+        function validMovesData(md) {
+          if (!Array.isArray(md)) return false;
+          for (var i = 0; i < md.length; i++) {
+            var mv = md[i];
+            if (!mv || typeof mv.x !== 'number' || typeof mv.y !== 'number' ||
+                mv.x < 0 || mv.x >= N || mv.y < 0 || mv.y >= N ||
+                (mv.color !== BLACK && mv.color !== WHITE)) return false;
+          }
+          return true;
+        }
+        // 旧存档兼容：难度键 daimeng 一律视作 lovebell，抽档字段同理
+        function normalizeSavedGame(g) {
+          if (!g || typeof g !== 'object' || typeof g.text !== 'string' || !validMovesData(g.movesData)) return null;
+          if (g.difficulty === 'daimeng') g.difficulty = 'lovebell';
+          if (g.lovebellPick == null && g.daimengPick != null) g.lovebellPick = g.daimengPick;
+          if (!Array.isArray(g.undoData)) g.undoData = [];
+          return g;
+        }
+        function readLegacySealedSave() {
           try {
             var raw = localStorage.getItem(SEALED_KEY);
             if (!raw) return null;
-            var g = JSON.parse(raw);
-            if (!g || !Array.isArray(g.movesData)) return null;
-            for (var i = 0; i < g.movesData.length; i++) {
-              var mv = g.movesData[i];
-              if (!mv || typeof mv.x !== 'number' || typeof mv.y !== 'number' ||
-                  mv.x < 0 || mv.x >= N || mv.y < 0 || mv.y >= N ||
-                  (mv.color !== BLACK && mv.color !== WHITE)) return null;
-            }
+            var g = normalizeSavedGame(JSON.parse(raw));
+            if (!g) return null;
             g.sealed = true;
             g.finished = false;
             g.result = '已封盘';
-            if (!Array.isArray(g.undoData)) g.undoData = [];
             return g;
           } catch (e) { return null; }
         }
-        // 页面打开时把上次封盘保存的对局注入历史对局，等用户点「恢复封盘局」
-        function restoreSealedIntoPast() {
-          var g = readSealedSave();
-          if (!g) return;
-          for (var i = 0; i < pastGames.length; i++) {
-            if (pastGames[i].sealed) { pastGames.splice(i, 1); break; }
+        function readSealedSave() {
+          var st = readPersistedState();
+          if (st && st.current && st.current.sealed && !st.current.finished) return st.current;
+          return readLegacySealedSave();
+        }
+        function readPersistedState() {
+          var raw = null;
+          try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return null; }
+          if (!raw) return null;
+          var st;
+          try { st = JSON.parse(raw); } catch (e) { return null; }
+          if (!st || typeof st !== 'object') return null;
+          var past = [];
+          if (Array.isArray(st.past)) {
+            for (var i = 0; i < st.past.length; i++) {
+              var g = normalizeSavedGame(st.past[i]);
+              if (g) past.push(g);
+            }
           }
-          pastGames.push(g);
-          renderPastGames();
+          var cur = st.current ? normalizeSavedGame(st.current) : null;
+          return { current: cur, past: past, antiMistouch: st.antiMistouch };
+        }
+        // 把进行中的对局与全部历史对局写入本机存储；失败时页面明示
+        function persistState() {
+          if (!stateLoaded) return;
+          var currentSnap = null;
+          if ((history && history.length) || sealed || gameOver) currentSnap = buildSnapshot();
+          try {
+            localStorage.setItem(STORE_KEY, JSON.stringify({ v: 2, current: currentSnap, past: pastGames, antiMistouch: antiMistouch }));
+            hideSaveError();
+          } catch (e) {
+            showSaveError();
+          }
+        }
+        // 经 loadPastGame 把存档恢复成进行中的对局（它会先把该条从
+        // 历史里摘掉、按封盘存档恢复封盘状态、轮到电脑时继续走）
+        function restoreCurrentGame(snap) {
+          pastGames.push(snap);
+          if (!loadPastGame(pastGames.length - 1)) {
+            var ix = pastGames.indexOf(snap);
+            if (ix >= 0) pastGames.splice(ix, 1);
+            renderPastGames();
+          }
+        }
+        // 页面打开时恢复：历史对局完整恢复，进行中的对局自动回到棋盘
+        function restoreState() {
+          var st = readPersistedState();
+          var legacy = st ? null : readLegacySealedSave();
+          if (st) {
+            if (st.antiMistouch != null && !!st.antiMistouch !== antiMistouch) {
+              antiMistouch = !!st.antiMistouch;
+              antiMistouchSwitch.setAttribute('aria-checked', antiMistouch ? 'true' : 'false');
+            }
+            pastGames = st.past;
+            renderPastGames();
+            if (st.current && !st.current.finished && st.current.movesData.length) {
+              restoreCurrentGame(st.current);
+            }
+            clearSealedSave();
+          } else if (legacy) {
+            restoreCurrentGame(legacy);
+            clearSealedSave();
+          }
+          stateLoaded = true;
+          if (st || legacy) persistState();   // 迁移/规范化后按新格式回写一份
+          if (!storageWritable()) showSaveError();
         }
         function setSealed(on) {
           on = !!on;
@@ -945,10 +1035,10 @@
             hover = null;
             if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
             sealed = true;
-            saveSealedGame();
+            persistState();
           } else {
             sealed = false;
-            clearSealedSave();
+            persistState();   // 解封只改封盘标志，保存保留：这局转为进行中对局继续自动保存
             if (!gameOver && reviewPos === null && sealedFrozenElapsed !== null) {
               turnStartedAt = Date.now() - sealedFrozenElapsed;
             }
@@ -964,6 +1054,12 @@
         function updateSealUI() {
           if (sealSwitch) sealSwitch.setAttribute('aria-checked', sealed ? 'true' : 'false');
           if (sealOverlay) sealOverlay.hidden = !sealed;
+          var sealDescEl = document.getElementById('sealDesc');
+          if (sealDescEl) {
+            sealDescEl.textContent = gameOver
+              ? '本局已经结束，棋谱已自动存入「历史对局」并保存在这台设备的浏览器里，刷新页面后仍在。封盘只是锁定棋盘，关掉「暂时封盘」开关即可解封。'
+              : '对局已暂停，双方计时停止，棋盘已锁定，本局已保存到这台设备的浏览器里，刷新页面后会自动恢复（仍是封盘状态）。关掉「历史对局」下方的「暂时封盘」开关，即可从这里继续对局。';
+          }
           var restartBtn = document.getElementById('restartBtn');
           if (restartBtn && !thinking) restartBtn.disabled = sealed;
           if (typeof modeAi !== 'undefined' && modeAi && !thinking) {
@@ -1157,11 +1253,12 @@
           draw();
           // 终局立即存档：不等用户点重新开始，这局从结束这一刻起就在历史对局里
           if (gameOver) archiveGame();
+          persistState();   // 每落一子就把进行中对局与全部历史存入本机浏览器
           return true;
         }
 
         /* ---------- move record （棋谱） ---------- */
-        var DIFF_NAMES = { easy: '简单', normal: '普通', hard: '困难', master: '大师', zushi: '祖师', daimeng: '呆萌' };
+        var DIFF_NAMES = { easy: '简单', normal: '普通', hard: '困难', master: '大师', zushi: '祖师', lovebell: 'Lovebell', daimeng: 'Lovebell' };
 
         function renderRecord() {
           var lt = liveTotals();
@@ -1216,7 +1313,7 @@
         function recordText() {
           var lines = [];
           var diffLabel = DIFF_NAMES[difficulty] || difficulty;
-          if (difficulty === 'daimeng' && daimengPick) diffLabel += '（本局抽中：' + (DIFF_NAMES[daimengPick] || daimengPick) + '）';
+          // Lovebell 本局抽中哪一档不在棋谱里明示
           var head = '五子棋棋谱（' + (mode === 'ai' ? '人机对战 · 难度：' + diffLabel : '双人对弈') + '）';
           lines.push(head);
           if (lastResult) lines.push('结果：' + lastResult);
@@ -1317,7 +1414,7 @@
             turn: turnPlayer,
             mode: mode,
             difficulty: difficulty,
-            daimengPick: daimengPick,
+            lovebellPick: lovebellPick,
             blackMs: at.black,
             whiteMs: at.white,
             totalMs: at.total,
@@ -1327,20 +1424,21 @@
           });
           currentArchived = true;
           renderPastGames();
+          persistState();
         }
 
         function deletePastGame(idx) {
           if (idx < 0 || idx >= pastGames.length) return;
-          if (pastGames[idx].sealed) clearSealedSave();   // 删掉封盘记录 = 删掉那份保存，刷新后不再出现
           pastGames.splice(idx, 1);
           renderPastGames();
+          persistState();
         }
 
         function clearPastGames() {
           if (!pastGames.length) return;
           pastGames = [];
-          clearSealedSave();
           renderPastGames();
+          persistState();   // 只清历史对局，正在进行的对局不受影响、仍会保存
         }
 
         // 把一局未结束的存档原样载回棋盘继续下：棋子、棋谱、悔棋记录、
@@ -1359,7 +1457,7 @@
 
           // 恢复模式与难度（同步顶部按钮状态）
           mode = target.mode || 'ai';
-          difficulty = target.difficulty || 'normal';
+          difficulty = target.difficulty || 'lovebell';
           if (typeof modeAi !== 'undefined' && modeAi) {
             modeAi.setAttribute('aria-pressed', mode === 'ai' ? 'true' : 'false');
             mode2p.setAttribute('aria-pressed', mode === '2p' ? 'true' : 'false');
@@ -1370,7 +1468,7 @@
               diffBtns[db].setAttribute('aria-pressed', diffBtns[db].getAttribute('data-diff') === difficulty ? 'true' : 'false');
             }
           }
-          daimengPick = target.daimengPick || null;
+          lovebellPick = target.lovebellPick || target.daimengPick || null;
 
           // 重建棋盘与对局状态
           thinkGen++;
@@ -1463,7 +1561,7 @@
           pastViewEl.textContent = '';
           pastViewEl.removeAttribute('data-idx');
           if (!pastGames.length) {
-            pastListEl.innerHTML = '<span class="record-empty">一局结束或中途重开后，那局的棋谱会自动存到这里，本页打开期间随时可查看、复制。未结束的对局可点「继续对弈」载入棋盘接着下；封盘保存的对局会留在这台设备的浏览器里，刷新页面后仍在这里，点「恢复封盘局」接着下；不需要的记录可点「删除」，或点上方「清空全部」一次删完。</span>';
+            pastListEl.innerHTML = '<span class="record-empty">一局结束或中途重开后，那局的棋谱会自动存到这里，并保存在这台设备的浏览器里，刷新或关闭页面后再回来仍在，随时可查看、复制。未结束的对局可点「继续对弈」载入棋盘接着下；不需要的记录可点「删除」，或点上方「清空全部」一次删完。</span>';
             return;
           }
           pastListEl.innerHTML = '';
@@ -1475,7 +1573,6 @@
               var info = document.createElement('span');
               info.className = 'past-info';
               var diffLabel = DIFF_NAMES[g.difficulty] || g.difficulty;
-              if (g.difficulty === 'daimeng' && g.daimengPick) diffLabel += '（抽中' + (DIFF_NAMES[g.daimengPick] || g.daimengPick) + '）';
               info.textContent = '第 ' + (idx + 1) + ' 局 · ' + g.result + ' · ' + g.moves + ' 手 · ' +
                 (g.mode === 'ai' ? '人机 · ' + diffLabel : '双人对弈') + ' · ' + g.time +
                 (g.totalMs != null ? ' · 用时 黑 ' + fmtClock(g.blackMs) + ' / 白 ' + fmtClock(g.whiteMs) + '（共 ' + fmtClock(g.totalMs) + '）' : '');
@@ -1784,16 +1881,40 @@
           return pick;
         }
 
-        /* ----- 呆萌：每局从简单/普通/困难/大师中随机抽一档，整局固定，下一局重抽 ----- */
-        var DAIMENG_TIERS = ['easy', 'normal', 'hard', 'master'];
-        var daimengPick = null;
-        function drawDaimeng() {
-          daimengPick = DAIMENG_TIERS[Math.floor(Math.random() * DAIMENG_TIERS.length)];
-          return daimengPick;
+        /* ----- Lovebell：每局从简单/普通/困难/大师/祖师五档中随机抽一档，整局固定，下一局重抽；界面不明示抽中哪一档 ----- */
+        var LOVEBELL_TIERS = ['easy', 'normal', 'hard', 'master', 'zushi'];
+        var lovebellPick = null;
+        function drawLovebell() {
+          lovebellPick = LOVEBELL_TIERS[Math.floor(Math.random() * LOVEBELL_TIERS.length)];
+          return lovebellPick;
         }
-        function computeDaimengMove() {
-          if (!daimengPick) drawDaimeng();
-          return computeClassicMove(daimengPick);
+        function computeLovebellMove() {
+          if (!lovebellPick) drawLovebell();
+          if (lovebellPick === 'zushi') return computeZushiMove();
+          return computeClassicMove(lovebellPick);
+        }
+
+        /* ----- 开局变化：开局前几步且局面不紧张时，在评分接近的候选着法里
+           随机选一个，避免连续两局开局一模一样；对方有活三以上威胁、或
+           引擎着法本身是冲四等抢先手着法时不掺随机，棋力与规则不变 ----- */
+        function applyOpeningVariety(move) {
+          if (!move || history.length > 9) return move;
+          var P = current, Q = P === BLACK ? WHITE : BLACK;
+          var cands = genCandidatesStrong(P, Q, 14);
+          if (!cands.length) return move;
+          var i;
+          for (i = 0; i < cands.length; i++) {
+            if (cands[i].def >= 100000) return move;   // 对方有活三以上威胁：按引擎着法应对
+          }
+          if (pointScore(move.x, move.y, P) >= 150000) return move;   // 冲四等抢先手着法不换
+          var bestOrd = cands[0].ord;
+          var pool = [];
+          for (i = 0; i < cands.length && pool.length < 5; i++) {
+            if (cands[i].ord >= bestOrd * 0.75) pool.push(cands[i]);
+          }
+          if (pool.length <= 1) return move;
+          var pick = pool[Math.floor(Math.random() * pool.length)];
+          return { x: pick.x, y: pick.y };
         }
 
         function computeAnyMove() {
@@ -1803,14 +1924,19 @@
           if (history.length) {
             var winsNow = fiveCellsFor(current);
             if (winsNow.length) {
-              if (difficulty === 'daimeng' && !daimengPick) drawDaimeng();
-              lastStats = { difficulty: difficulty === 'daimeng' ? daimengPick : difficulty, depth: 0, nodes: 0, ms: 0 };
+              if (difficulty === 'lovebell' && !lovebellPick) drawLovebell();
+              lastStats = { difficulty: difficulty, depth: 0, nodes: 0, ms: 0 };
               return { x: winsNow[0].x, y: winsNow[0].y };
             }
           }
-          if (difficulty === 'daimeng') return computeDaimengMove();
-          if (difficulty === 'zushi') return computeZushiMove();
-          return computeClassicMove();
+          var r;
+          if (difficulty === 'lovebell') r = computeLovebellMove();
+          else if (difficulty === 'zushi') r = computeZushiMove();
+          else r = computeClassicMove();
+          if (r && typeof r.then === 'function') {
+            return r.then(function (m) { return applyOpeningVariety(m); });
+          }
+          return applyOpeningVariety(r);
         }
 
         /* ----- 祖师 engine: VCT threat search + transposition table + iterative deepening ----- */
@@ -2564,6 +2690,7 @@
           updateStatus();
           updateClocks();
           draw();
+          persistState();
         }
         undoBtn.addEventListener('click', doUndo);
 
@@ -2615,9 +2742,10 @@
           current: function () { return turnPlayer; },
           gameOver: function () { return gameOver; },
           setMode: setMode,
-          setDifficulty: function (d) { difficulty = d; daimengPick = null; },
+          setDifficulty: function (d) { if (d === 'daimeng') d = 'lovebell'; difficulty = d; lovebellPick = null; },
           difficulty: function () { return difficulty; },
-          daimengPick: function () { return daimengPick; },
+          lovebellPick: function () { return lovebellPick; },
+          daimengPick: function () { return lovebellPick; },
           stats: function () { return lastStats; },
           recordText: recordText,
           archiveGame: archiveGame,
@@ -2682,7 +2810,7 @@
         }, 250);
 
         reset();
-        restoreSealedIntoPast();
+        restoreState();
         resize();
       })();
     </script>
