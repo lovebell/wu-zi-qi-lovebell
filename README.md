@@ -65,7 +65,7 @@ AI 每局开局有变化：连续开两局，前几步不会完全相同。
 
 ### 版本
 
-当前版本：V1.0 Lovebell版
+当前版本：V1.1 Lovebell版
 
 ---
 
@@ -129,4 +129,4 @@ The second switch seals the board temporarily, for when you need to step away mi
 
 ### Version
 
-Current version: V1.0 Lovebell Edition
+Current version: V1.1 Lovebell Edition
