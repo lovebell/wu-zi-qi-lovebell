@@ -4,7 +4,7 @@ Lovebell版本的特点：五档难度、复盘功能、棋谱和历史对局、
 
 19 路五子棋，单文件 HTML，离线可用，AI 全在本地运行，不用联网，不用账号。
 
-![五子棋界面](screenshot.png)
+![五子棋界面](photo_2026-11-29_09-44-08.jpg)
 
 > English version below. / 英文说明见下文。
 
