@@ -1,7 +1,7 @@
 
-# 五子棋 Lovebell版 V1.1 
+# 五子棋 Lovebell版 V1.2
 
-五子棋 Lovebell版 的特点：五档难度、复盘功能、棋谱和历史对局、防误触确认（针对手机操作）、暂时封盘功能；19 路五子棋，单文件 HTML，离线可用，AI 全在本地运行，不用联网，不用账号。
+五子棋 Lovebell版 的特点：五档难度、复盘功能、棋谱和历史对局、导入棋谱、防误触确认（针对手机操作）、暂时封盘功能；19 路五子棋，单文件 HTML，离线可用，AI 全在本地运行，不用联网，不用账号。
 
 ![五子棋界面](photo_2026-11-29_09-44-08.jpg)
 
@@ -58,6 +58,7 @@ AI 每局开局有变化：连续开两局，前几步不会完全相同。
 - 棋谱：记录整局每一步的落子顺序。
 - 复盘：按棋谱一步一步回看整局。
 - 历史对局：以往对局的列表，可以点开查看，也可以删除单条或清空全部。
+- 导入棋谱：页面下方（两个开关之后）有「导入棋谱」，两种方式：点「从剪贴板粘贴」直接读剪贴板，或在输入框里粘贴棋谱文字再点「导入」。支持本页导出的棋谱格式，也支持每手写成「黑 (10,10)」的列表；须从第 1 手（黑棋）开始，黑白轮流。导入后摆到终局，按双人对局保存，可用复盘逐步回看，也能接着下，并存入历史对局。
 - 比分与计时：双方比分、各自用时显示在棋盘上方，轮到谁、谁思考，计时只走那一方。
 
 ### 离线使用
@@ -69,7 +70,7 @@ AI 每局开局有变化：连续开两局，前几步不会完全相同。
 
 ### 版本
 
-当前版本：V1.1 Lovebell版
+当前版本：V1.2 Lovebell版
 
 ---
 
@@ -126,6 +127,7 @@ The second switch seals the board temporarily, for when you need to step away mi
 - Move list: every move of the game in order.
 - Review: step through the whole game move by move.
 - Game history: a list of past games. Open any of them to view it, delete a single entry, or clear all.
+- Import a game record: below the two switches there is an "导入棋谱" (Import record) section. Two ways in: tap "从剪贴板粘贴" to read the clipboard directly, or paste the record text into the box and tap "导入". It accepts the format this page exports, or a plain list with one move per line such as "黑 (10,10)"; the record must start from move 1 (Black) with Black and White alternating. The imported game is placed on the board at its final position, saved as a two-player game, reviewable move by move, continuable, and stored in the game history.
 - Score and clocks: both sides' scores and thinking time are shown above the board. Only the side whose turn it is has its clock running.
 
 ### Offline use
@@ -137,4 +139,4 @@ The second switch seals the board temporarily, for when you need to step away mi
 
 ### Version
 
-Current version: V1.1 Lovebell Edition
+Current version: V1.2 Lovebell Edition

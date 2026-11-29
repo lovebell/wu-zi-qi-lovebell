@@ -210,6 +210,16 @@
       .rec.future { opacity: .38; }
       .rec.undo { background: transparent; border: 1px dashed var(--accent); color: var(--accent); }
 
+      /* import record */
+      .import-panel { margin-top: 10px; }
+      .import-panel textarea {
+        width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; line-height: 1.5;
+        padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--panel); color: var(--ink); resize: vertical; min-height: 96px;
+      }
+      .import-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+      .import-panel .review-hint { margin-top: 8px; }
+
       /* past games archive */
       .past-list { margin-top: 8px; display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
       .past-item {
@@ -479,18 +489,35 @@
         </div>
       </div>
 
+      <div class="record" aria-label="导入棋谱">
+        <div class="record-head">
+          <span class="record-title">导入棋谱</span>
+          <span class="grow"></span>
+          <button type="button" class="btn small" id="importRecordBtn">导入棋谱</button>
+        </div>
+        <div class="import-panel" id="importPanel" hidden>
+          <textarea id="importText" rows="6" spellcheck="false" placeholder="粘贴棋谱到这里，例如：&#10;1. 黑 (10,10) · 用时 1.3秒&#10;2. 白 (11,11) · 用时 15.5秒&#10;……&#10;也支持本页「复制棋谱」导出的完整文本。"></textarea>
+          <div class="import-actions">
+            <button type="button" class="btn small" id="importPasteBtn">从剪贴板粘贴</button>
+            <button type="button" class="btn small" id="importDoBtn">导入</button>
+            <button type="button" class="btn small" id="importCancelBtn">取消</button>
+          </div>
+          <p class="review-hint" id="importHint">支持本页导出的棋谱格式，也支持只写坐标的列表；须从第 1 手（黑棋）开始，黑白轮流，坐标为列,行（1–19）。导入后按双人对局保存，可用复盘逐步回看，也能接着下。</p>
+        </div>
+      </div>
+
       <div class="rules">
         <p>玩法：人机对战时你执黑先行，点击（或轻触）棋盘交叉点落子，任意方向先连成五子即胜，长连（六子以上）同样算胜。</p>
         <p>悔棋在人机模式下一次撤回两手；每次悔棋都会在棋谱里留下一条记录，写明撤回的是哪几手，复制棋谱时也会带上。切换模式、难度或重新开始都会清空当前棋局，比分保留；清空之前，那局的棋谱会自动存入「历史对局」，不会丢。</p>
         <p>电脑棋力分六档：简单只看一步、偶尔走神；普通推演三步；困难四步；大师五步；祖师是最高强度，另有连续冲四（VCT）杀招搜索（深至十五层）、置换表与限时迭代加深，迭代加深目标二十层，每步最多思考约十五秒，思考时页面保持响应并显示已思考秒数；候选点生成带隔子棋形感知，断三、跳四这类造双三、四三的点不会被粗筛剪掉，静止搜索会追踪双三/四三组合威胁，对方造活三时根节点必留最好的堵点；Lovebell 是娱乐档：每局开始时从简单、普通、困难、大师、祖师五档中随机抽一档作为本局棋力，整局按抽到的档位下，下一局重新抽，界面上不会显示本局抽中了哪一档。高难度会识别活四、冲四、活三、双三、四三等棋形，主动布下连环杀招，也会提前封堵你的杀棋。</p>
-        <p>每盘的落子会自动记成棋谱（坐标与棋盘上的行列号一致），悔棋会在棋谱里以虚线条标注撤回的手，终局后仍可查看；点「复制棋谱」可把整盘棋谱（含悔棋记录）复制成文字，发给助手复盘。输掉或下完一局后就算点了重新开始，上一局的棋谱也还在「历史对局」里，逐局列着结果、手数与时间，点「查看」看全文、点「复制棋谱」即可发给助手复盘；中途重开的局也会存档并标注未结束，点该局的「继续对弈」就能把棋盘原样载回来（棋子、棋谱、双方已用时、模式与难度一并恢复）接着下，载入时手头未存档的对局会先自动存入历史。不要的记录点「删除」逐条删掉，或点历史对局右上角「清空全部」一次删完。每一步落子都会自动把进行中的对局与全部历史对局保存到这台设备的浏览器里：刷新或关闭页面后再回来，进行中的棋盘会自动恢复，历史对局也一条不少；换一台设备或换一个浏览器打开则看不到这些保存。若浏览器不允许保存，页面顶部会出现「保存失败」提示，这时刷新页面进度可能丢失。</p>
+        <p>每盘的落子会自动记成棋谱（坐标与棋盘上的行列号一致），悔棋会在棋谱里以虚线条标注撤回的手，终局后仍可查看；点「复制棋谱」可把整盘棋谱（含悔棋记录）复制成文字，发给助手复盘。也可以点页面下方「导入棋谱」，把一段棋谱文字粘贴进来摆到棋盘上：支持本页导出的格式，也支持每手写成「黑 (10,10)」的列表；点「从剪贴板粘贴」可直接读剪贴板，读不到时在输入框里长按粘贴即可。导入后按双人对局保存，可复盘、可接着下。输掉或下完一局后就算点了重新开始，上一局的棋谱也还在「历史对局」里，逐局列着结果、手数与时间，点「查看」看全文、点「复制棋谱」即可发给助手复盘；中途重开的局也会存档并标注未结束，点该局的「继续对弈」就能把棋盘原样载回来（棋子、棋谱、双方已用时、模式与难度一并恢复）接着下，载入时手头未存档的对局会先自动存入历史。不要的记录点「删除」逐条删掉，或点历史对局右上角「清空全部」一次删完。每一步落子都会自动把进行中的对局与全部历史对局保存到这台设备的浏览器里：刷新或关闭页面后再回来，进行中的棋盘会自动恢复，历史对局也一条不少；换一台设备或换一个浏览器打开则看不到这些保存。若浏览器不允许保存，页面顶部会出现「保存失败」提示，这时刷新页面进度可能丢失。</p>
         <p>用时记录：每局单独计时，棋盘上方实时显示黑棋用时、白棋用时与本局总时长，轮到谁走谁的表在走（电脑思考的时间计入白棋）。计时从一方开始思考到落子为止，棋谱里每手后面都标着这一手的用时，棋谱标题行与复制出的棋谱都带双方总用时；历史对局里每局也列着双方用时。悔棋撤回的手用时一并退回不计，认输时认输前这一手的思考时间计入认输方，终局后停表；复盘期间计时暂停，退出复盘后续走。</p>
         <p>复盘：点「复盘一步」每点一次回退一手，棋盘只显示到那一手为止，棋谱里当前步高亮、之后的步变淡；点「前进一手」往后走一手，点「回到终局」回到最新局面继续下。也可以在「从第 N 步开始复盘」里填入步数（如 10），点「跳转」直接跳到第 10 手之后的局面再逐步回看。复盘不会删棋，退出后棋局原样恢复。</p>
         <p>防误触：打开「历史对局」下方的「防误触确认」开关后，黑棋落子分两步——先点棋盘选点，棋盘上出现带红圈的半透明预览子、棋盘下方出现确认栏，核对坐标无误后点「确认落子」才真正落下；选错了点「取消」，或直接改点棋盘上别的位置换一处。确认或取消之前这一步不计入棋谱、也不走计时之外的任何变化；等待确认期间计时照常（仍算这一步的思考时间）。双人对弈时双方落子都要确认，电脑落子不受影响。关掉开关即恢复一点即落子。</p>
         <p>暂时封盘：下到半途有事离开，打开「历史对局」下方的「暂时封盘」开关即可封盘——棋盘被遮罩锁定，双方计时暂停，落子、悔棋、认输、复盘、切换模式与重新开始都不能操作。封盘的同时，当前对局（棋子、棋谱、悔棋记录、双方已用时、模式与难度、轮到谁走）连同封盘状态会保存到这台设备的浏览器里。回来后关掉开关解封，计时从封盘处续走、轮到谁还是谁，接着下即可；解封只是解除封盘标记，不会删掉保存，这局会作为进行中的对局继续自动保存。就算中途刷新或关掉了页面，重新打开后棋盘会自动恢复成封盘时的样子（仍是封盘状态），关掉封盘开关继续下。终局之后也可以封盘锁定棋盘：那局的棋谱已经自动存入「历史对局」并保存，刷新后仍在，封盘遮罩上会写明这一点。删除某条历史记录或清空全部历史，只影响历史对局，不会删掉正在进行的对局；换一台设备或换一个浏览器打开则看不到这些保存。</p>
       </div>
 
-      <p class="version">五子棋 · 版本 V1.1 Lovebell版</p>
+      <p class="version">五子棋 · 版本 V1.2 Lovebell版</p>
     </div>
 
     <script>
@@ -510,6 +537,13 @@
         var recordListEl = document.getElementById('recordList');
         var recordCountEl = document.getElementById('recordCount');
         var copyRecordBtn = document.getElementById('copyRecordBtn');
+        var importRecordBtn = document.getElementById('importRecordBtn');
+        var importPanel = document.getElementById('importPanel');
+        var importText = document.getElementById('importText');
+        var importPasteBtn = document.getElementById('importPasteBtn');
+        var importDoBtn = document.getElementById('importDoBtn');
+        var importCancelBtn = document.getElementById('importCancelBtn');
+        var importHintEl = document.getElementById('importHint');
         var reviewBackBtn = document.getElementById('reviewBackBtn');
         var reviewFwdBtn = document.getElementById('reviewFwdBtn');
         var reviewExitBtn = document.getElementById('reviewExitBtn');
@@ -1380,6 +1414,149 @@
           } else {
             fallback();
           }
+        }
+
+
+        /* ---------- 导入棋谱 ---------- */
+        // 支持两种文本：① 本页「复制棋谱」导出的完整文本（标题行、用时行、
+        // 「※ 悔棋：…」行都会被跳过，只取落子行）；② 只写坐标的列表，如
+        // 「1. 黑 (10,10) 1.3s」或每行一个「(10,10)」。全角括号/逗号也认。
+        // 颜色：行里写了黑/白就按行里的写，没写就按黑白轮流（黑先）。
+        function parseRecordText(text) {
+          var raw = String(text || '');
+          // 全角括号/逗号统一成半角，方便一种正则处理
+          raw = raw.replace(/（/g, '(').replace(/）/g, ')').replace(/，/g, ',');
+          var lines = raw.split(/\r?\n/);
+          var moves = [];
+          var seen = {};
+          for (var li = 0; li < lines.length; li++) {
+            var line = lines[li];
+            if (line.indexOf('悔棋') !== -1) continue;   // 悔棋备注行不是落子
+            var m = line.match(/\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\)/);
+            if (!m) continue;
+            var x = parseInt(m[1], 10), y = parseInt(m[2], 10);
+            var n = moves.length + 1;
+            if (x < 1 || x > 19 || y < 1 || y > 19) {
+              return { error: '第 ' + n + ' 手坐标 (' + x + ',' + y + ') 超出棋盘（1–19）。' };
+            }
+            var key = x + ',' + y;
+            if (seen[key]) {
+              return { error: '第 ' + n + ' 手 (' + x + ',' + y + ') 与第 ' + seen[key] + ' 手重复。' };
+            }
+            seen[key] = n;
+            // 颜色：同行里「黑」在坐标前 → 黑，「白」在坐标前 → 白；都没写按轮流
+            var before = line.slice(0, m.index);
+            var color;
+            if (before.indexOf('黑') !== -1) color = BLACK;
+            else if (before.indexOf('白') !== -1) color = WHITE;
+            else color = (n % 2 === 1) ? BLACK : WHITE;
+            var expect = (n % 2 === 1) ? BLACK : WHITE;
+            if (color !== expect) {
+              return { error: '第 ' + n + ' 手应为' + (expect === BLACK ? '黑' : '白') + '棋，棋谱里写的是' + (color === BLACK ? '黑' : '白') + '棋。' };
+            }
+            // 用时：坐标后面的「用时 1.3秒」「1.3s」「1:05」都认，没有就不记
+            var after = line.slice(m.index + m[0].length);
+            var ms = null;
+            var cm = after.match(/(\d+):(\d{2})/);
+            if (cm) {
+              ms = (parseInt(cm[1], 10) * 60 + parseInt(cm[2], 10)) * 1000;
+            } else {
+              var sm = after.match(/([\d.]+)\s*(?:秒|s)/);
+              if (sm) ms = Math.round(parseFloat(sm[1]) * 1000);
+            }
+            moves.push({ x: x - 1, y: y - 1, color: color, ms: ms });
+          }
+          if (!moves.length) {
+            return { error: '没有找到可导入的落子。请粘贴棋谱文本，每手写成「黑 (10,10)」这样的形式。' };
+          }
+          if (moves.length > 361) {
+            return { error: '棋谱共 ' + moves.length + ' 手，超过棋盘上限 361 手。' };
+          }
+          return { moves: moves };
+        }
+
+        // 把解析好的棋谱摆上棋盘：先存好手头这局，再按双人对局载入——
+        // 导入的是记录，摆盘后可用复盘逐步回看，也能接着下；不触发电脑走子。
+        function loadImportedGame(moves) {
+          if (thinking || sealed) return false;
+          archiveGame();
+          mode = '2p';
+          difficulty = 'lovebell';
+          lovebellPick = null;
+          if (typeof modeAi !== 'undefined' && modeAi) {
+            modeAi.setAttribute('aria-pressed', 'false');
+            mode2p.setAttribute('aria-pressed', 'true');
+            diffRow.style.display = 'none';
+            document.getElementById('blackCap').textContent = '黑棋';
+            document.getElementById('whiteCap').textContent = '白棋';
+            if (typeof diffBtns !== 'undefined' && diffBtns) {
+              for (var db = 0; db < diffBtns.length; db++) {
+                diffBtns[db].setAttribute('aria-pressed', 'false');
+              }
+            }
+          }
+          thinkGen++;
+          thinking = false;
+          stopThinkUI();
+          clearPending();
+          if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+          board = [];
+          for (var by = 0; by < N; by++) {
+            var brow = [];
+            for (var bx = 0; bx < N; bx++) brow.push(EMPTY);
+            board.push(brow);
+          }
+          history = [];
+          blackTime = 0; whiteTime = 0;
+          for (var mi = 0; mi < moves.length; mi++) {
+            var mv = moves[mi];
+            board[mv.y][mv.x] = mv.color;
+            history.push({ x: mv.x, y: mv.y, color: mv.color, ms: mv.ms });
+            if (mv.ms != null) {
+              if (mv.color === BLACK) blackTime += mv.ms; else whiteTime += mv.ms;
+            }
+          }
+          undoEvents = [];
+          var last = history[history.length - 1];
+          turnPlayer = last.color === BLACK ? WHITE : BLACK;
+          current = turnPlayer;
+          gameOver = false;
+          winCells = null;
+          lastResult = '';
+          var win = checkWin(last.x, last.y, last.color);
+          if (win) {
+            winCells = win;
+            gameOver = true;
+            lastResult = (last.color === BLACK ? '黑棋' : '白棋') + '胜';
+            turnText.textContent = (last.color === BLACK ? '黑棋' : '白棋') + '获胜！';
+            banner.textContent = (last.color === BLACK ? '黑棋' : '白棋') + '连成五子，获胜！';
+            banner.classList.add('show');
+          } else if (history.length === N * N) {
+            gameOver = true;
+            lastResult = '和棋';
+            turnText.textContent = '棋盘下满，和棋。';
+            banner.textContent = '棋盘下满，平局。';
+            banner.classList.add('show');
+          } else {
+            banner.classList.remove('show');
+            banner.textContent = '';
+          }
+          reviewPos = null;
+          frozenTurnElapsed = null;
+          turnStartedAt = Date.now();
+          currentArchived = false;
+          hover = null;
+          tt.clear();
+          renderPastGames();
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+          archiveGame();   // 导入的这局也存入历史对局，刷新后仍在
+          persistState();
+          var box = document.querySelector('.board-box');
+          if (box && box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          return true;
         }
 
         function archiveGame() {
@@ -2739,6 +2916,51 @@
           copyText(recordText(), copyRecordBtn);
         });
 
+        /* ---------- 导入棋谱面板 ---------- */
+        importRecordBtn.addEventListener('click', function () {
+          if (thinking || sealed) return;
+          var opening = importPanel.hidden;
+          importPanel.hidden = !opening;
+          if (opening) {
+            importHintEl.classList.remove('error');
+            importHintEl.textContent = '支持本页导出的棋谱格式，也支持只写坐标的列表；须从第 1 手（黑棋）开始，黑白轮流，坐标为列,行（1–19）。导入后按双人对局保存，可用复盘逐步回看，也能接着下。';
+            importText.focus();
+          }
+        });
+        importCancelBtn.addEventListener('click', function () {
+          importPanel.hidden = true;
+          importHintEl.classList.remove('error');
+        });
+        importPasteBtn.addEventListener('click', function () {
+          function pasted(t) {
+            importText.value = t || '';
+            importHintEl.classList.remove('error');
+            importHintEl.textContent = t ? '已从剪贴板粘贴，检查无误后点「导入」。' : '剪贴板是空的。';
+          }
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(pasted, function () {
+              importHintEl.textContent = '浏览器不允许直接读取剪贴板：请在输入框里长按，选择「粘贴」。';
+              importHintEl.classList.add('error');
+            });
+          } else {
+            importHintEl.textContent = '这个浏览器不支持直接读取剪贴板：请在输入框里长按，选择「粘贴」。';
+            importHintEl.classList.add('error');
+          }
+        });
+        importDoBtn.addEventListener('click', function () {
+          if (thinking || sealed) return;
+          var parsed = parseRecordText(importText.value);
+          if (parsed.error) {
+            importHintEl.textContent = parsed.error;
+            importHintEl.classList.add('error');
+            return;
+          }
+          if (!loadImportedGame(parsed.moves)) return;
+          importPanel.hidden = true;
+          importText.value = '';
+          importHintEl.classList.remove('error');
+        });
+
         if (clearPastBtn) {
           clearPastBtn.addEventListener('click', function () { clearPastGames(); });
         }
@@ -2795,6 +3017,8 @@
           exitReview: exitReview,
           reviewBackOne: reviewBackOne,
           reviewForwardOne: reviewForwardOne,
+          parseRecord: parseRecordText,
+          importRecord: loadImportedGame,
           times: function () {
             var t = liveTotals();
             return {
