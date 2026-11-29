@@ -1,0 +1,2690 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>五子棋</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+
+      :root {
+        --bg: #f3eee6;
+        --panel: #fffdf8;
+        --ink: #2b2118;
+        --ink-soft: #6f6152;
+        --line: #ddd2c0;
+        --accent: #b3372a;
+        --accent-ink: #ffffff;
+        --seg-bg: #e9e0cf;
+        --seg-on: #2b2118;
+        --seg-on-ink: #f7f1e3;
+        --shadow: 0 10px 30px rgba(74, 52, 25, .18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171310;
+          --panel: #221c17;
+          --ink: #efe6d8;
+          --ink-soft: #a99a86;
+          --line: #3d332a;
+          --accent: #d95f4b;
+          --accent-ink: #ffffff;
+          --seg-bg: #33291f;
+          --seg-on: #efe6d8;
+          --seg-on-ink: #221a12;
+          --shadow: 0 10px 30px rgba(0, 0, 0, .5);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+
+      header { text-align: center; margin-bottom: 14px; }
+      h1 {
+        font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+        font-size: 34px;
+        letter-spacing: .35em;
+        text-indent: .35em;
+        margin: 6px 0 4px;
+        font-weight: 700;
+      }
+      .sub { color: var(--ink-soft); font-size: 13px; margin: 0; }
+
+      /* status bar */
+      .status {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        box-shadow: var(--shadow);
+        margin-bottom: 14px;
+      }
+      .turn { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 600; min-height: 26px; }
+      .dot {
+        width: 20px; height: 20px; border-radius: 50%; flex: none;
+        border: 1px solid rgba(0,0,0,.25);
+      }
+      .dot.black { background: radial-gradient(circle at 35% 32%, #6b6b6b, #111 68%); }
+      .dot.white { background: radial-gradient(circle at 35% 32%, #ffffff, #cfc8ba 72%); }
+      .dot.none { background: var(--seg-bg); border-color: var(--line); }
+      .moves { color: var(--ink-soft); font-size: 13px; white-space: nowrap; }
+
+      /* per-game clocks: each side's thinking time this game */
+      .clocks {
+        display: flex; gap: 10px; margin-bottom: 14px;
+      }
+      .clock-side, .clock-total {
+        flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 10px; padding: 8px 6px;
+        font-size: 13px; color: var(--ink-soft);
+        min-width: 0;
+      }
+      .clock-time {
+        font-size: 17px; font-weight: 700; color: var(--ink);
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+      }
+      .clock-side.active {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .clock-side.active .clock-label { color: var(--accent); font-weight: 600; }
+      .clock-total { flex: 0 1 auto; padding-left: 12px; padding-right: 12px; }
+      @media (max-width: 480px) {
+        .clocks { flex-wrap: wrap; }
+        .clock-total { order: 3; flex: 1 1 100%; }
+      }
+
+      /* board */
+      .board-box {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        padding: 10px;
+        margin-top: 0;
+        /* stays pinned at the top while scrolling the lower panels, so during
+           review the board and the review controls are on screen together */
+        position: sticky;
+        top: 10px;
+        z-index: 5;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 6px;
+        touch-action: manipulation;
+        cursor: pointer;
+      }
+
+      /* controls */
+      .controls { margin-top: 2px; display: grid; gap: 12px; }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+      .row .grow { flex: 1; }
+
+      .seg {
+        display: inline-flex;
+        background: var(--seg-bg);
+        border-radius: 9px;
+        padding: 3px;
+        gap: 2px;
+      }
+      .seg button {
+        border: 0; background: transparent; color: var(--ink);
+        font: inherit; font-size: 14px;
+        padding: 6px 16px; border-radius: 7px; cursor: pointer;
+        min-height: 2.25rem;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--seg-on); color: var(--seg-on-ink); font-weight: 600;
+      }
+      #diffRow .seg button { padding-left: 12px; padding-right: 12px; }
+      .seg-label { font-size: 13px; color: var(--ink-soft); margin-right: 2px; }
+
+      .btn {
+        font: inherit; font-size: 15px;
+        border: 1px solid var(--line);
+        background: var(--panel); color: var(--ink);
+        border-radius: 9px; padding: 8px 18px; cursor: pointer;
+        min-height: 2.75rem;
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn:disabled { opacity: .45; cursor: default; }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+      .btn.danger { color: var(--accent); }
+
+      /* score */
+      .score {
+        display: flex; gap: 10px; margin-top: 16px;
+      }
+      .score .cell {
+        flex: 1; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 10px; padding: 10px 6px; text-align: center;
+      }
+      .score .num { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+      .score .cap { font-size: 12px; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; gap: 5px; }
+      .mini-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.25); }
+      .mini-dot.black { background: #191919; }
+      .mini-dot.white { background: #f4efe4; }
+
+      /* move record */
+      .record {
+        margin-top: 16px;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 10px; padding: 10px 12px;
+      }
+      .record-head { display: flex; align-items: center; gap: 10px; }
+      .record-title { font-size: 15px; font-weight: 600; }
+      .record-count { font-size: 13px; color: var(--ink-soft); }
+      .record-head .grow { flex: 1; }
+      .btn.small { font-size: 13px; padding: 4px 12px; min-height: 2.25rem; }
+      .record-list {
+        margin-top: 8px; max-height: 168px; overflow-y: auto;
+        display: flex; flex-wrap: wrap; gap: 5px 8px; align-content: flex-start;
+      }
+      .rec {
+        font-size: 12.5px; font-variant-numeric: tabular-nums;
+        background: var(--seg-bg); border-radius: 6px; padding: 2px 8px;
+        white-space: nowrap;
+      }
+      .rec b { font-weight: 700; margin-right: 4px; }
+      .rec.last { outline: 2px solid var(--accent); }
+      .record-empty { font-size: 13px; color: var(--ink-soft); }
+      .rec.current { outline: 2px solid var(--accent); background: var(--accent); color: #fff; }
+      .rec.future { opacity: .38; }
+      .rec.undo { background: transparent; border: 1px dashed var(--accent); color: var(--accent); }
+
+      /* past games archive */
+      .past-list { margin-top: 8px; display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+      .past-item {
+        display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap;
+        background: var(--seg-bg); border-radius: 8px; padding: 8px 8px 8px 10px;
+      }
+      .past-info { flex: 1 1 200px; font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1.45; min-width: 0; }
+      .past-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex: none; }
+      .past-item .btn.small { flex: none; }
+      .past-item.sealed-item { outline: 2px solid var(--accent); outline-offset: -2px; }
+      .past-item.sealed-item .past-info { font-weight: 600; }
+      .btn.small.continue { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+      .btn.small.del { color: var(--accent); }
+      .past-view {
+        display: none;
+        margin: 10px 0 2px; padding: 10px 12px;
+        background: var(--seg-bg); border-radius: 8px;
+        font-size: 12.5px; line-height: 1.65; font-variant-numeric: tabular-nums;
+        white-space: pre-wrap; word-break: break-word;
+        max-height: 240px; overflow-y: auto;
+      }
+
+      /* review */
+      .review {
+        margin-top: 12px;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 10px; padding: 10px 12px 12px;
+      }
+      .review-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+      .review-actions .btn { flex: 1; }
+      .review-jump { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; font-size: 14px; }
+      .review-jump label { color: var(--ink-soft); font-size: 13px; }
+      .review-jump input {
+        width: 88px; padding: 8px 10px;
+        border: 1px solid var(--line); border-radius: 8px;
+        background: var(--bg); color: var(--ink); font: inherit; font-size: 15px;
+        min-height: 2.75rem;
+      }
+      .review-jump input:disabled { opacity: .5; }
+      .review-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.6; }
+      .review-hint.error { color: var(--accent); }
+
+      .version { margin: 18px 0 0; text-align: center; color: var(--ink-soft); font-size: 12.5px; letter-spacing: .08em; }
+
+      .rules { margin-top: 18px; color: var(--ink-soft); font-size: 13px; line-height: 1.7; }
+      .rules p { margin: 0 0 4px; }
+
+      .banner {
+        display: none;
+        margin-bottom: 14px;
+        background: var(--accent); color: var(--accent-ink);
+        border-radius: 10px; padding: 12px 16px;
+        font-size: 16px; font-weight: 600; text-align: center;
+      }
+      .banner.show { display: block; }
+
+      /* toggle switches （防误触 / 封盘） — 位于历史对局下方 */
+      .toggles-below { display: grid; gap: 12px; margin-top: 16px; }
+      .toggles-below .toggle-row { display: flex; gap: 10px; align-items: center; }
+      .toggles-below .toggle-row .grow { flex: 1; }
+      .toggle-row {
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 10px; padding: 10px 12px;
+      }
+      .toggle-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .toggle-title { font-size: 15px; font-weight: 600; }
+      .toggle-desc { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; }
+      .switch {
+        flex: none; width: 52px; height: 30px; min-height: 30px;
+        border-radius: 999px; border: 1px solid var(--line);
+        background: var(--seg-bg); padding: 2px; cursor: pointer;
+        display: inline-flex; align-items: center;
+        transition: background .15s ease;
+      }
+      .switch .knob {
+        width: 24px; height: 24px; border-radius: 50%;
+        background: #fffdf8; border: 1px solid rgba(0,0,0,.18);
+        box-shadow: 0 1px 4px rgba(0,0,0,.25);
+        transition: transform .15s ease;
+      }
+      .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+      .switch[aria-checked="true"] .knob { transform: translateX(22px); }
+
+      /* pending move confirmation bar （防误触第二步） */
+      .pending-bar {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        margin-top: 12px;
+        background: var(--panel); border: 2px solid var(--accent);
+        border-radius: 10px; padding: 10px 12px;
+        box-shadow: var(--shadow);
+      }
+      .pending-bar[hidden] { display: none; }
+      .pending-text { flex: 1 1 160px; font-size: 14.5px; font-weight: 600; line-height: 1.5; }
+      .pending-text .coord { color: var(--accent); font-variant-numeric: tabular-nums; }
+      .pending-bar .btn { flex: 1 1 120px; }
+
+      /* seal overlay （暂时封盘） */
+      .board-box { position: sticky; }
+      .seal-overlay {
+        position: absolute; inset: 10px; z-index: 6;
+        border-radius: 6px;
+        background: rgba(38, 26, 14, .62);
+        display: flex; align-items: center; justify-content: center;
+        padding: 16px;
+      }
+      .seal-overlay[hidden] { display: none; }
+      .seal-card {
+        background: var(--panel); color: var(--ink);
+        border-radius: 12px; padding: 20px 22px; text-align: center;
+        box-shadow: var(--shadow); max-width: 320px;
+      }
+      .seal-title { font-size: 22px; font-weight: 700; letter-spacing: .2em; text-indent: .2em; margin-bottom: 6px; }
+      .seal-desc { font-size: 13.5px; color: var(--ink-soft); line-height: 1.7; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>五子棋</h1>
+        <p class="sub">19 × 19 棋盘 · 先连成五子者胜</p>
+      </header>
+
+      <div class="banner" id="banner" role="status"></div>
+
+      <div class="status">
+        <div class="turn"><span class="dot black" id="turnDot"></span><span id="turnText" aria-live="polite">轮到黑棋落子</span></div>
+        <div class="moves">第 <span id="moveCount">0</span> 手</div>
+      </div>
+
+      <div class="controls">
+        <div class="row">
+          <span class="seg-label">对局</span>
+          <div class="seg" role="group" aria-label="对局模式">
+            <button type="button" id="modeAi" aria-pressed="true">人机对战</button>
+            <button type="button" id="mode2p" aria-pressed="false">双人对弈</button>
+          </div>
+        </div>
+        <div class="row" id="diffRow">
+          <span class="seg-label">难度</span>
+          <div class="seg" role="group" aria-label="电脑难度">
+            <button type="button" data-diff="easy" aria-pressed="false">简单</button>
+            <button type="button" data-diff="normal" aria-pressed="true">普通</button>
+            <button type="button" data-diff="hard" aria-pressed="false">困难</button>
+            <button type="button" data-diff="master" aria-pressed="false">大师</button>
+            <button type="button" data-diff="zushi" aria-pressed="false">祖师</button>
+            <button type="button" data-diff="daimeng" aria-pressed="false">呆萌</button>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn grow" id="undoBtn">悔棋</button>
+          <button type="button" class="btn grow danger" id="resignBtn">认输</button>
+          <button type="button" class="btn primary grow" id="restartBtn">重新开始</button>
+        </div>
+      </div>
+
+      <div class="score" aria-label="比分">
+        <div class="cell">
+          <div class="num" id="scoreBlack">0</div>
+          <div class="cap"><span class="mini-dot black"></span><span id="blackCap">黑棋 · 你</span></div>
+        </div>
+        <div class="cell">
+          <div class="num" id="scoreDraw">0</div>
+          <div class="cap">和棋</div>
+        </div>
+        <div class="cell">
+          <div class="num" id="scoreWhite">0</div>
+          <div class="cap"><span class="mini-dot white"></span><span id="whiteCap">白棋 · 电脑</span></div>
+        </div>
+      </div>
+
+      <div class="clocks" aria-label="本局双方用时">
+        <div class="clock-side" id="clockBlackBox">
+          <span class="mini-dot black"></span><span class="clock-label">黑棋用时</span><span class="clock-time" id="clockBlack">0:00</span>
+        </div>
+        <div class="clock-total">
+          <span class="clock-label">本局总时长</span><span class="clock-time" id="clockTotal">0:00</span>
+        </div>
+        <div class="clock-side" id="clockWhiteBox">
+          <span class="mini-dot white"></span><span class="clock-label">白棋用时</span><span class="clock-time" id="clockWhite">0:00</span>
+        </div>
+      </div>
+
+      <div class="board-box">
+        <canvas id="board" role="img" aria-label="19乘19五子棋棋盘，点击交叉点落子"></canvas>
+        <div class="seal-overlay" id="sealOverlay" hidden>
+          <div class="seal-card">
+            <div class="seal-title">已封盘</div>
+            <p class="seal-desc">对局已暂停，双方计时停止，棋盘已锁定，本局已保存到这台设备的浏览器里，刷新页面后可到「历史对局」恢复。<br />关掉「历史对局」下方的「暂时封盘」开关，即可从这里继续对局。</p>
+            <button type="button" class="btn primary" id="sealUnsealBtn" style="margin-top:12px">解封，继续对局</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pending-bar" id="pendingBar" hidden>
+        <span class="pending-text" id="pendingText" aria-live="polite">已选位置</span>
+        <button type="button" class="btn" id="pendingCancelBtn">取消</button>
+        <button type="button" class="btn primary" id="pendingConfirmBtn">确认落子</button>
+      </div>
+
+      <div class="review" aria-label="复盘">
+        <div class="record-head">
+          <span class="record-title">复盘</span>
+          <span class="record-count" id="reviewStatus">落子后可逐步回看</span>
+          <span class="grow"></span>
+          <span class="record-count" id="reviewPosLabel"></span>
+        </div>
+        <div class="review-actions">
+          <button type="button" class="btn" id="reviewBackBtn" disabled>◀ 复盘一步</button>
+          <button type="button" class="btn" id="reviewFwdBtn" disabled>前进一手 ▶</button>
+          <button type="button" class="btn" id="reviewExitBtn" disabled>回到终局</button>
+        </div>
+        <div class="review-jump">
+          <label for="reviewJumpInput">从第</label>
+          <input id="reviewJumpInput" type="number" inputmode="numeric" min="0" step="1" placeholder="如 10" disabled aria-label="从第几步开始复盘" />
+          <span>步开始复盘</span>
+          <button type="button" class="btn" id="reviewJumpBtn" disabled>跳转</button>
+        </div>
+        <p class="review-hint" id="reviewHint">点「复盘一步」每点一次回退一手；填入步数点「跳转」可直接跳到那一手之后的局面。复盘时不能落子，点「回到终局」继续对局。</p>
+      </div>
+
+      <div class="record" aria-label="棋谱">
+        <div class="record-head">
+          <span class="record-title">棋谱</span>
+          <span class="record-count" id="recordCount">0 手</span>
+          <span class="grow"></span>
+          <button type="button" class="btn small" id="copyRecordBtn" disabled>复制棋谱</button>
+        </div>
+        <div class="record-list" id="recordList"><span class="record-empty">尚未落子，第一手会记在这里。</span></div>
+      </div>
+
+      <div class="record" aria-label="历史对局">
+        <div class="record-head">
+          <span class="record-title">历史对局</span>
+          <span class="record-count" id="pastCount">暂无</span>
+          <span class="grow"></span>
+          <button type="button" class="btn small del" id="clearPastBtn" style="display:none">清空全部</button>
+        </div>
+        <div class="past-list" id="pastList"><span class="record-empty">一局结束或中途重开后，那局的棋谱会自动存到这里，本页打开期间随时可查看、复制。未结束的对局可点「继续对弈」载入棋盘接着下；封盘保存的对局会留在这台设备的浏览器里，刷新页面后仍在这里，点「恢复封盘局」接着下；不需要的记录可点「删除」，或点上方「清空全部」一次删完。</span></div>
+        <pre class="past-view" id="pastView"></pre>
+      </div>
+
+      <div class="toggles-below" aria-label="对局开关">
+        <div class="row toggle-row">
+          <div class="toggle-info grow">
+            <span class="toggle-title">防误触确认</span>
+            <span class="toggle-desc">开启后，黑棋落子分两步：先点棋盘选点（棋盘上显示半透明预览子），再点「确认落子」才真正落下；选错了点「取消」或改点别处。为手机触屏防点错设计；双人对弈时双方落子都需确认，电脑落子不受影响。</span>
+          </div>
+          <button type="button" class="switch" id="antiMistouchSwitch" role="switch" aria-checked="false" aria-label="防误触开关"><span class="knob"></span></button>
+        </div>
+        <div class="row toggle-row">
+          <div class="toggle-info grow">
+            <span class="toggle-title">暂时封盘</span>
+            <span class="toggle-desc">下到半途有事离开时打开：棋盘立即锁定、双方计时暂停，落子、悔棋、认输、复盘与重开都不能操作。封盘的同时会把当前对局保存到这台设备的浏览器里，刷新或关掉页面再回来，也能在上方「历史对局」里点「恢复封盘局」接着下。回来后关掉开关，从封盘处原样继续对局。</span>
+          </div>
+          <button type="button" class="switch" id="sealSwitch" role="switch" aria-checked="false" aria-label="暂时封盘开关"><span class="knob"></span></button>
+        </div>
+      </div>
+
+      <div class="rules">
+        <p>玩法：人机对战时你执黑先行，点击（或轻触）棋盘交叉点落子，任意方向先连成五子即胜，长连（六子以上）同样算胜。</p>
+        <p>悔棋在人机模式下一次撤回两手；每次悔棋都会在棋谱里留下一条记录，写明撤回的是哪几手，复制棋谱时也会带上。切换模式、难度或重新开始都会清空当前棋局，比分保留；清空之前，那局的棋谱会自动存入「历史对局」，不会丢。</p>
+        <p>电脑棋力分六档：简单只看一步、偶尔走神；普通推演三步；困难四步；大师五步；祖师是最高强度，另有连续冲四（VCT）杀招搜索（深至十五层）、置换表与限时迭代加深，迭代加深目标二十层，每步最多思考约十五秒，思考时页面保持响应并显示已思考秒数；候选点生成带隔子棋形感知，断三、跳四这类造双三、四三的点不会被粗筛剪掉，静止搜索会追踪双三/四三组合威胁，对方造活三时根节点必留最好的堵点；呆萌是娱乐档：每局开始时从简单、普通、困难、大师四档中随机抽一档作为本局棋力，整局按抽到的档位下，下一局重新抽。高难度会识别活四、冲四、活三、双三、四三等棋形，主动布下连环杀招，也会提前封堵你的杀棋。</p>
+        <p>每盘的落子会自动记成棋谱（坐标与棋盘上的行列号一致），悔棋会在棋谱里以虚线条标注撤回的手，终局后仍可查看；点「复制棋谱」可把整盘棋谱（含悔棋记录）复制成文字，发给助手复盘。输掉或下完一局后就算点了重新开始，上一局的棋谱也还在「历史对局」里，逐局列着结果、手数与时间，点「查看」看全文、点「复制棋谱」即可发给助手复盘；中途重开的局也会存档并标注未结束，点该局的「继续对弈」就能把棋盘原样载回来（棋子、棋谱、双方已用时、模式与难度一并恢复）接着下，载入时手头未存档的对局会先自动存入历史。不要的记录点「删除」逐条删掉，或点历史对局右上角「清空全部」一次删完。普通历史对局在本页打开期间保留，关闭或刷新页面后清空；只有封盘保存的对局例外，会留在这台设备的浏览器里，刷新后仍能在「历史对局」里恢复。</p>
+        <p>用时记录：每局单独计时，棋盘上方实时显示黑棋用时、白棋用时与本局总时长，轮到谁走谁的表在走（电脑思考的时间计入白棋）。计时从一方开始思考到落子为止，棋谱里每手后面都标着这一手的用时，棋谱标题行与复制出的棋谱都带双方总用时；历史对局里每局也列着双方用时。悔棋撤回的手用时一并退回不计，认输时认输前这一手的思考时间计入认输方，终局后停表；复盘期间计时暂停，退出复盘后续走。</p>
+        <p>复盘：点「复盘一步」每点一次回退一手，棋盘只显示到那一手为止，棋谱里当前步高亮、之后的步变淡；点「前进一手」往后走一手，点「回到终局」回到最新局面继续下。也可以在「从第 N 步开始复盘」里填入步数（如 10），点「跳转」直接跳到第 10 手之后的局面再逐步回看。复盘不会删棋，退出后棋局原样恢复。</p>
+        <p>防误触：打开「历史对局」下方的「防误触确认」开关后，黑棋落子分两步——先点棋盘选点，棋盘上出现带红圈的半透明预览子、棋盘下方出现确认栏，核对坐标无误后点「确认落子」才真正落下；选错了点「取消」，或直接改点棋盘上别的位置换一处。确认或取消之前这一步不计入棋谱、也不走计时之外的任何变化；等待确认期间计时照常（仍算这一步的思考时间）。双人对弈时双方落子都要确认，电脑落子不受影响。关掉开关即恢复一点即落子。</p>
+        <p>暂时封盘：下到半途有事离开，打开「历史对局」下方的「暂时封盘」开关即可封盘——棋盘被遮罩锁定，双方计时暂停，落子、悔棋、认输、复盘、切换模式与重新开始都不能操作。封盘的同时，当前对局（棋子、棋谱、悔棋记录、双方已用时、模式与难度、轮到谁走）会保存到这台设备的浏览器里。回来后关掉开关解封，计时从封盘处续走、轮到谁还是谁，接着下即可；就算中途刷新或关掉了页面，重新打开后到「历史对局」里找到标着「已封盘」的那一局，点「恢复封盘局」就能把棋盘原样载回来（载回时仍是封盘状态，再关掉封盘开关继续下）。解封、删除那条封盘记录或清空历史，都会删掉这份保存；换一台设备或换一个浏览器打开则看不到这份保存。同一时间只保存最近一次封盘的一局，再次封盘会覆盖上一份。</p>
+      </div>
+
+      <p class="version">五子棋 · 版本 V1.0</p>
+    </div>
+
+    <script>
+      (function () {
+        var N = 19;
+        var EMPTY = 0, BLACK = 1, WHITE = 2;
+        var DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+        var canvas = document.getElementById('board');
+        var ctx = canvas.getContext('2d');
+        var turnDot = document.getElementById('turnDot');
+        var turnText = document.getElementById('turnText');
+        var moveCountEl = document.getElementById('moveCount');
+        var banner = document.getElementById('banner');
+        var undoBtn = document.getElementById('undoBtn');
+        var resignBtn = document.getElementById('resignBtn');
+        var recordListEl = document.getElementById('recordList');
+        var recordCountEl = document.getElementById('recordCount');
+        var copyRecordBtn = document.getElementById('copyRecordBtn');
+        var reviewBackBtn = document.getElementById('reviewBackBtn');
+        var reviewFwdBtn = document.getElementById('reviewFwdBtn');
+        var reviewExitBtn = document.getElementById('reviewExitBtn');
+        var reviewJumpBtn = document.getElementById('reviewJumpBtn');
+        var reviewJumpInput = document.getElementById('reviewJumpInput');
+        var reviewStatusEl = document.getElementById('reviewStatus');
+        var reviewPosLabelEl = document.getElementById('reviewPosLabel');
+        var reviewHintEl = document.getElementById('reviewHint');
+        var pastListEl = document.getElementById('pastList');
+        var pastCountEl = document.getElementById('pastCount');
+        var pastViewEl = document.getElementById('pastView');
+        var clearPastBtn = document.getElementById('clearPastBtn');
+        var clockBlackEl = document.getElementById('clockBlack');
+        var clockWhiteEl = document.getElementById('clockWhite');
+        var clockTotalEl = document.getElementById('clockTotal');
+        var clockBlackBox = document.getElementById('clockBlackBox');
+        var clockWhiteBox = document.getElementById('clockWhiteBox');
+        var antiMistouchSwitch = document.getElementById('antiMistouchSwitch');
+        var sealSwitch = document.getElementById('sealSwitch');
+        var sealOverlay = document.getElementById('sealOverlay');
+        var pendingBar = document.getElementById('pendingBar');
+        var pendingText = document.getElementById('pendingText');
+        var pendingConfirmBtn = document.getElementById('pendingConfirmBtn');
+        var pendingCancelBtn = document.getElementById('pendingCancelBtn');
+
+        var board, history, current, gameOver, winCells, hover, lastResult;
+        // turnPlayer 是真实对局中轮到的一方，只由落子/悔棋/重开改变。
+        // 引擎推演会借用 current 当草稿，在假想局面里来回切换执子方；
+        // 祖师档是异步搜索，推演中途会让出主线程，时钟定时器正好在这时
+        // 刷新——若时钟读 current，白棋思考时就会把整段思考时间一会儿
+        // 记到黑棋、一会儿记到白棋（双表同涨、高亮乱跳）。所以时钟、
+        // 回合提示、isAiTurn 等一切真实对局状态只读 turnPlayer，引擎
+        // 内部继续用 current 互不干扰；每次真实落子前再把两者对齐。
+        var turnPlayer = BLACK;
+        var blackTime = 0, whiteTime = 0;  // 本局双方已落子各手的用时合计（毫秒）
+        var turnStartedAt = 0;             // 当前一方开始思考的时刻
+        var frozenTurnElapsed = null;      // 复盘期间冻结的当前手已用时（复盘不计时）
+        var clockTimer = null;
+        var undoEvents = [];   // {pos, removed:[{n,x,y,color}]} — 悔棋也记入棋谱
+        var pastGames = [];    // 已结束/已重开对局的棋谱存档（本页会话内，逐局保留）
+        var currentArchived = false; // 当前这局是否已按现状存入历史对局（落子/悔棋后失效，须重新存）
+        var thinking = false, thinkGen = 0, thinkBaseLen = 0;
+        var reviewPos = null; // null = live / at latest; otherwise 0..history.length = showing that many moves
+        var mode = 'ai';           // 'ai' | '2p'
+        var difficulty = 'normal'; // 'easy' | 'normal' | 'hard' | 'master' | 'zushi' | 'daimeng'
+        var antiMistouch = false;  // 防误触：开启后人类落子先选点、再确认
+        var pendingMove = null;    // 防误触待确认的选点 {x, y}，确认前不算落子
+        var sealed = false;        // 暂时封盘：锁定棋盘并暂停计时
+        var sealedFrozenElapsed = null; // 封盘时冻结的当前手已用时
+        var aiTimer = null;
+        var scores = { black: 0, white: 0, draw: 0 };
+
+        var cell = 30, pad = 30, size = 600;
+
+        /* ---------- 本局用时 ---------- */
+        // 计时口径：一方开始思考（上一手落下/开局）到其落子为止，计入该方
+        // 用时；每手用时存进 history 的 ms 字段，双方合计与全局时长由此
+        // 汇总。终局后停表；复盘期间冻结当前手的计时，退出复盘后续走。
+        function fmtClock(ms) {
+          var s = Math.max(0, Math.floor(ms / 1000));
+          var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+          function p(n) { return (n < 10 ? '0' : '') + n; }
+          return h > 0 ? h + ':' + p(m) + ':' + p(ss) : m + ':' + p(ss);
+        }
+        function fmtMoveDur(ms) {
+          if (ms == null) return '';
+          if (ms < 60000) {
+            var t = Math.round(ms / 100) / 10;
+            return (t % 1 === 0 ? String(t.toFixed(0)) : String(t)) + '秒';
+          }
+          return fmtClock(ms);
+        }
+        function fmtDurShort(ms) {
+          if (ms == null) return '';
+          if (ms < 60000) {
+            var t = Math.round(ms / 100) / 10;
+            return (t % 1 === 0 ? String(t.toFixed(0)) : String(t)) + 's';
+          }
+          return fmtClock(ms);
+        }
+        function currentTurnElapsed() {
+          if (gameOver || !turnStartedAt) return 0;
+          if (frozenTurnElapsed !== null) return frozenTurnElapsed;
+          if (sealedFrozenElapsed !== null) return sealedFrozenElapsed;
+          return Math.max(0, Date.now() - turnStartedAt);
+        }
+        function liveTotals() {
+          var b = blackTime, w = whiteTime;
+          if (!gameOver) {
+            if (turnPlayer === BLACK) b += currentTurnElapsed();
+            else w += currentTurnElapsed();
+          }
+          return { black: b, white: w, total: b + w };
+        }
+        function updateClocks() {
+          if (!clockBlackEl) return;
+          var t = liveTotals();
+          clockBlackEl.textContent = fmtClock(t.black);
+          clockWhiteEl.textContent = fmtClock(t.white);
+          clockTotalEl.textContent = fmtClock(t.total);
+          var active = !gameOver && reviewPos === null && !sealed;
+          clockBlackBox.classList.toggle('active', active && turnPlayer === BLACK);
+          clockWhiteBox.classList.toggle('active', active && turnPlayer === WHITE);
+        }
+
+        function reset() {
+          board = [];
+          for (var y = 0; y < N; y++) {
+            var row = [];
+            for (var x = 0; x < N; x++) row.push(EMPTY);
+            board.push(row);
+          }
+          history = [];
+          undoEvents = [];
+          currentArchived = false;
+          blackTime = 0;
+          whiteTime = 0;
+          frozenTurnElapsed = null;
+          sealedFrozenElapsed = null;
+          pendingMove = null;
+          updatePendingUI();
+          turnStartedAt = Date.now();
+          thinkGen++;
+          thinking = false;
+          stopThinkUI();
+          current = BLACK;
+          turnPlayer = BLACK;
+          gameOver = false;
+          winCells = null;
+          reviewPos = null;
+          lastResult = '';
+          daimengPick = null;   // new game: 呆萌 re-draws its tier
+          tt.clear();
+          hover = null;
+          if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+          banner.classList.remove('show');
+          banner.textContent = '';
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+        }
+
+        /* ---------- rendering ---------- */
+        function resize() {
+          var w = canvas.clientWidth || canvas.parentElement.clientWidth || 320;
+          var dpr = window.devicePixelRatio || 1;
+          size = w;
+          cell = size / (N + 1);
+          pad = cell;
+          canvas.width = Math.round(size * dpr);
+          canvas.height = Math.round(size * dpr);
+          canvas.style.height = size + 'px';
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          draw();
+        }
+
+        function px(x) { return pad + x * cell; }
+        function py(y) { return pad + y * cell; }
+
+        function draw() {
+          if (!ctx) return;
+          // wood
+          ctx.clearRect(0, 0, size, size);
+          var wood = ctx.createLinearGradient(0, 0, size, size);
+          wood.addColorStop(0, '#eec27f');
+          wood.addColorStop(0.5, '#e3b26a');
+          wood.addColorStop(1, '#dda959');
+          ctx.fillStyle = wood;
+          ctx.fillRect(0, 0, size, size);
+          // subtle grain
+          ctx.save();
+          ctx.globalAlpha = 0.05;
+          ctx.strokeStyle = '#8a5a1d';
+          for (var i = 0; i < 26; i++) {
+            var gy = (i / 26) * size + Math.sin(i * 7.3) * 3;
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.bezierCurveTo(size * 0.3, gy + 4, size * 0.7, gy - 4, size, gy + 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // coordinate labels
+          ctx.fillStyle = 'rgba(90,55,15,.75)';
+          ctx.font = Math.max(9, cell * 0.42) + 'px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (var c = 0; c < N; c++) {
+            ctx.fillText(String(c + 1), px(c), pad * 0.42);
+            ctx.fillText(String(c + 1), pad * 0.38, py(c));
+          }
+
+          // grid
+          ctx.strokeStyle = 'rgba(84,52,16,.85)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (var i = 0; i < N; i++) {
+            ctx.moveTo(px(0), py(i)); ctx.lineTo(px(N - 1), py(i));
+            ctx.moveTo(px(i), py(0)); ctx.lineTo(px(i), py(N - 1));
+          }
+          ctx.stroke();
+          // border
+          ctx.lineWidth = 2;
+          ctx.strokeRect(px(0), py(0), (N - 1) * cell, (N - 1) * cell);
+
+          // star points (hoshi) for 19x19
+          var stars = [3, 9, 15];
+          ctx.fillStyle = 'rgba(84,52,16,.9)';
+          for (var a = 0; a < 3; a++) for (var b = 0; b < 3; b++) {
+            ctx.beginPath();
+            ctx.arc(px(stars[a]), py(stars[b]), Math.max(2.2, cell * 0.11), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          var reviewLimit = (reviewPos !== null ? reviewPos : (thinking ? thinkBaseLen : (history ? history.length : 0)));
+
+          // hover ghost (not while reviewing)
+          if (hover && reviewPos === null && !gameOver && !sealed && board[hover.y][hover.x] === EMPTY && !isAiTurn()) {
+            drawStone(hover.x, hover.y, turnPlayer, 0.45);
+          }
+
+          // 防误触待确认预览子：半透明棋子 + 红圈标记，确认前不算落子
+          if (pendingMove && reviewPos === null && !gameOver && !sealed && board[pendingMove.y][pendingMove.x] === EMPTY) {
+            drawStone(pendingMove.x, pendingMove.y, turnPlayer, 0.62);
+            ctx.save();
+            ctx.strokeStyle = 'rgba(179,32,24,.95)';
+            ctx.lineWidth = Math.max(2, cell * 0.09);
+            ctx.beginPath();
+            ctx.arc(px(pendingMove.x), py(pendingMove.y), cell * 0.52, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // stones — in review mode only the first reviewLimit moves are shown
+          if ((reviewPos !== null || thinking) && history) {
+            for (var ri = 0; ri < reviewLimit; ri++) {
+              drawStone(history[ri].x, history[ri].y, history[ri].color, 1);
+            }
+          } else {
+            for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+              if (board[y][x] !== EMPTY) drawStone(x, y, board[y][x], 1);
+            }
+          }
+
+          // last move marker (in review: the move at the review position)
+          if (reviewLimit > 0 && history && history.length) {
+            var last = history[reviewLimit - 1];
+            ctx.fillStyle = '#c0392b';
+            ctx.beginPath();
+            ctx.arc(px(last.x), py(last.y), Math.max(2.4, cell * 0.13), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // winning line (only at the final position)
+          if (winCells && winCells.length && reviewLimit >= history.length) {
+            var first = winCells[0], lastW = winCells[winCells.length - 1];
+            ctx.save();
+            ctx.strokeStyle = 'rgba(179,32,24,.9)';
+            ctx.lineWidth = Math.max(2.5, cell * 0.14);
+            ctx.lineCap = 'round';
+            ctx.shadowColor = 'rgba(179,32,24,.55)';
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.moveTo(px(first.x), py(first.y));
+            ctx.lineTo(px(lastW.x), py(lastW.y));
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        function drawStone(x, y, color, alpha) {
+          var r = cell * 0.46;
+          var cx = px(x), cy = py(y);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + r * 0.14, r * 0.96, r * 0.88, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(60,35,5,.28)';
+          ctx.fill();
+          var grad = color === BLACK
+            ? ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.15, cx, cy, r)
+            : ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.15, cx, cy, r);
+          if (color === BLACK) {
+            grad.addColorStop(0, '#7a7a7a'); grad.addColorStop(0.45, '#2c2c2c'); grad.addColorStop(1, '#050505');
+          } else {
+            grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#f2ecdd'); grad.addColorStop(1, '#c9bfa9');
+          }
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,.3)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /* ---------- game logic ---------- */
+        function isAiTurn() {
+          return mode === 'ai' && turnPlayer === WHITE && !gameOver;
+        }
+
+        function isReviewing() { return reviewPos !== null; }
+
+        /* ---------- 防误触：选点待确认 ---------- */
+        // 开启后人类落子分两步：点棋盘只记下 pendingMove 并画预览子，
+        // 点「确认落子」才走 place() 真正落子；「取消」或改点别处都不落子。
+        // 电脑落子直接调 place()，不经过这条路径，不受影响。
+        function updatePendingUI() {
+          if (!pendingBar) return;
+          if (pendingMove) {
+            pendingText.innerHTML = '已选 <span class="coord">' + (pendingMove.x + 1) + ',' + (pendingMove.y + 1) + '</span>（' +
+              (turnPlayer === BLACK ? '黑棋' : '白棋') + '），确认后落子';
+            pendingBar.hidden = false;
+          } else {
+            pendingBar.hidden = true;
+          }
+        }
+        function clearPending() {
+          if (!pendingMove) return;
+          pendingMove = null;
+          updatePendingUI();
+        }
+        function setPending(x, y) {
+          pendingMove = { x: x, y: y };
+          updatePendingUI();
+          draw();
+          if (pendingBar && pendingBar.scrollIntoView) {
+            pendingBar.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }
+        }
+        function confirmPending() {
+          if (sealed || !pendingMove) return;
+          var p = pendingMove;
+          pendingMove = null;
+          updatePendingUI();
+          if (place(p.x, p.y)) scheduleAi();
+          else draw();
+        }
+
+        /* ---------- 暂时封盘 ---------- */
+        // 打开：冻结当前手计时（与复盘冻结同一套路，封盘多久都不计入用时）、
+        // 撤下待确认选点与已排队的电脑落子、遮罩锁盘，并禁用除解封开关外
+        // 的全部对局操作；关掉：从冻结处续走计时，轮到电脑时接着让它走。
+        //
+        // 封盘保存：封盘的同时把当前对局的结构化快照写入本机浏览器的
+        // localStorage（只存最近一次封盘的一局）。刷新/关页后重新打开，
+        // init 时把这份快照注入「历史对局」并标注「已封盘」，点
+        // 「恢复封盘局」即可经 loadPastGame 原样载回（载回后仍是封盘
+        // 状态，关掉封盘开关继续下）。解封、删除该条记录或清空历史
+        // 都会删掉这份保存。localStorage 不可用（隐私模式等）时静默
+        // 降级为原来的本页内封盘，不报错、不影响对局。
+        var SEALED_KEY = 'wuziqi.sealedGame.v1';
+        function sealedSnapshot() {
+          var at = liveTotals();
+          var movesData = [];
+          for (var mi = 0; mi < history.length; mi++) {
+            movesData.push({ x: history[mi].x, y: history[mi].y, color: history[mi].color, ms: history[mi].ms });
+          }
+          var undoData = [];
+          for (var ui = 0; ui < undoEvents.length; ui++) {
+            var ue = undoEvents[ui];
+            var rem = [];
+            for (var ri2 = 0; ri2 < ue.removed.length; ri2++) {
+              rem.push({ n: ue.removed[ri2].n, x: ue.removed[ri2].x, y: ue.removed[ri2].y, color: ue.removed[ri2].color });
+            }
+            undoData.push({ pos: ue.pos, removed: rem });
+          }
+          var now = new Date();
+          function pad2(n) { return (n < 10 ? '0' : '') + n; }
+          var text = recordText();
+          text += '\n状态：已封盘保存（' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +
+            pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + '），刷新页面后可在「历史对局」里恢复';
+          return {
+            text: text,
+            result: '已封盘',
+            finished: false,
+            sealed: true,
+            moves: history.length,
+            movesData: movesData,
+            undoData: undoData,
+            turn: turnPlayer,
+            mode: mode,
+            difficulty: difficulty,
+            daimengPick: daimengPick,
+            blackMs: at.black,
+            whiteMs: at.white,
+            totalMs: at.total,
+            blackTimeMs: blackTime,
+            whiteTimeMs: whiteTime,
+            antiMistouch: antiMistouch,
+            time: (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()),
+            savedAt: now.getTime()
+          };
+        }
+        function saveSealedGame() {
+          if (gameOver || !history) return;
+          try { localStorage.setItem(SEALED_KEY, JSON.stringify(sealedSnapshot())); } catch (e) { /* 存储不可用则只做本页封盘 */ }
+        }
+        function clearSealedSave() {
+          try { localStorage.removeItem(SEALED_KEY); } catch (e) {}
+        }
+        function readSealedSave() {
+          try {
+            var raw = localStorage.getItem(SEALED_KEY);
+            if (!raw) return null;
+            var g = JSON.parse(raw);
+            if (!g || !Array.isArray(g.movesData)) return null;
+            for (var i = 0; i < g.movesData.length; i++) {
+              var mv = g.movesData[i];
+              if (!mv || typeof mv.x !== 'number' || typeof mv.y !== 'number' ||
+                  mv.x < 0 || mv.x >= N || mv.y < 0 || mv.y >= N ||
+                  (mv.color !== BLACK && mv.color !== WHITE)) return null;
+            }
+            g.sealed = true;
+            g.finished = false;
+            g.result = '已封盘';
+            if (!Array.isArray(g.undoData)) g.undoData = [];
+            return g;
+          } catch (e) { return null; }
+        }
+        // 页面打开时把上次封盘保存的对局注入历史对局，等用户点「恢复封盘局」
+        function restoreSealedIntoPast() {
+          var g = readSealedSave();
+          if (!g) return;
+          for (var i = 0; i < pastGames.length; i++) {
+            if (pastGames[i].sealed) { pastGames.splice(i, 1); break; }
+          }
+          pastGames.push(g);
+          renderPastGames();
+        }
+        function setSealed(on) {
+          on = !!on;
+          if (on === sealed) { updateSealUI(); return; }
+          if (on) {
+            if (!gameOver && reviewPos === null && turnStartedAt) {
+              sealedFrozenElapsed = Math.max(0, Date.now() - turnStartedAt);
+            } else {
+              sealedFrozenElapsed = frozenTurnElapsed;
+            }
+            pendingMove = null;
+            updatePendingUI();
+            hover = null;
+            if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+            sealed = true;
+            saveSealedGame();
+          } else {
+            sealed = false;
+            clearSealedSave();
+            if (!gameOver && reviewPos === null && sealedFrozenElapsed !== null) {
+              turnStartedAt = Date.now() - sealedFrozenElapsed;
+            }
+            sealedFrozenElapsed = null;
+          }
+          updateSealUI();
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+          if (!sealed && isAiTurn()) scheduleAi();
+        }
+        function updateSealUI() {
+          if (sealSwitch) sealSwitch.setAttribute('aria-checked', sealed ? 'true' : 'false');
+          if (sealOverlay) sealOverlay.hidden = !sealed;
+          var restartBtn = document.getElementById('restartBtn');
+          if (restartBtn && !thinking) restartBtn.disabled = sealed;
+          if (typeof modeAi !== 'undefined' && modeAi && !thinking) {
+            modeAi.disabled = sealed;
+            mode2p.disabled = sealed;
+            for (var i = 0; i < diffBtns.length; i++) diffBtns[i].disabled = sealed;
+          }
+        }
+
+        function updateReviewUI() {
+          var total = history ? history.length : 0;
+          var reviewing = isReviewing();
+          if (!total) {
+            reviewStatusEl.textContent = '落子后可逐步回看';
+            reviewPosLabelEl.textContent = '';
+          } else if (reviewing) {
+            reviewStatusEl.textContent = '复盘中';
+            reviewPosLabelEl.textContent = '第 ' + reviewPos + ' / ' + total + ' 手';
+          } else {
+            reviewStatusEl.textContent = '共 ' + total + ' 手 · 在终局';
+            reviewPosLabelEl.textContent = '';
+          }
+          if (reviewJumpInput) {
+            reviewJumpInput.max = total;
+            reviewJumpInput.placeholder = total ? ('0–' + total) : '如 10';
+          }
+          reviewBackBtn.disabled = sealed || thinking || total === 0 || isAiTurn() || (reviewing && reviewPos === 0);
+          reviewFwdBtn.disabled = sealed || thinking || !reviewing || reviewPos >= total;
+          reviewExitBtn.disabled = sealed || thinking || !reviewing;
+          reviewJumpBtn.disabled = sealed || thinking || total === 0 || isAiTurn();
+          reviewJumpInput.disabled = sealed || thinking || total === 0 || isAiTurn();
+          reviewHintEl.classList.remove('error');
+          if (!reviewing) {
+            reviewHintEl.textContent = '点「复盘一步」每点一次回退一手；填入步数点「跳转」可直接跳到那一手之后的局面。复盘时不能落子，点「回到终局」继续对局。';
+          }
+        }
+
+        function setReviewPos(pos) {
+          if (sealed) return;
+          if (!history || !history.length) return;
+          if (reviewPos === null && !gameOver) {
+            // 进入复盘：冻结当前手的计时，复盘多久都不算进用时
+            frozenTurnElapsed = Math.max(0, Date.now() - turnStartedAt);
+          }
+          var p = Math.max(0, Math.min(history.length, Math.floor(pos)));
+          reviewPos = p;
+          hover = null;
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+        }
+
+        function exitReview() {
+          if (sealed) return;
+          if (reviewPos === null) return;
+          reviewPos = null;
+          if (!gameOver && frozenTurnElapsed !== null) {
+            // 退出复盘：从冻结处续走当前手的计时
+            turnStartedAt = Date.now() - frozenTurnElapsed;
+          }
+          frozenTurnElapsed = null;
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+        }
+
+        function reviewBackOne() {
+          if (!history || !history.length || isAiTurn()) return;
+          if (reviewPos === null) setReviewPos(history.length - 1);
+          else if (reviewPos > 0) setReviewPos(reviewPos - 1);
+        }
+
+        function reviewForwardOne() {
+          if (reviewPos === null) return;
+          if (reviewPos < history.length) setReviewPos(reviewPos + 1);
+          if (reviewPos !== null && reviewPos >= history.length) {
+            // reaching the end via forward keeps review chrome until user exits,
+            // but if they step to the very end we auto-exit for seamless play
+            // only when the game is not over; if game over, stay so they can step back again
+            if (!gameOver) exitReview();
+          }
+        }
+
+        function updateStatus() {
+          if (isReviewing()) {
+            moveCountEl.textContent = reviewPos;
+            var totalR = history.length;
+            if (reviewPos === 0) {
+              turnDot.className = 'dot none';
+              turnText.textContent = '复盘中 · 开局（尚未落子） · 共 ' + totalR + ' 手';
+            } else {
+              var rm = history[reviewPos - 1];
+              turnDot.className = 'dot ' + (rm.color === BLACK ? 'black' : 'white');
+              turnText.textContent = '复盘中 · 第 ' + reviewPos + ' 手（' + (rm.color === BLACK ? '黑' : '白') + ' ' + (rm.x + 1) + ',' + (rm.y + 1) + '）· 共 ' + totalR + ' 手';
+            }
+            undoBtn.disabled = true;
+            resignBtn.disabled = true;
+            updateReviewUI();
+            return;
+          }
+          moveCountEl.textContent = history.length;
+          if (sealed && !gameOver) {
+            turnText.textContent = '已封盘 · 对局暂停，计时停止';
+            undoBtn.disabled = true;
+            resignBtn.disabled = true;
+            updateReviewUI();
+            return;
+          }
+          if (gameOver) {
+            turnDot.className = 'dot none';
+          } else {
+            turnDot.className = 'dot ' + (turnPlayer === BLACK ? 'black' : 'white');
+            if (mode === 'ai') {
+              turnText.textContent = turnPlayer === BLACK ? '轮到你落子（黑棋）' : '电脑思考中…';
+            } else {
+              turnText.textContent = turnPlayer === BLACK ? '轮到黑棋落子' : '轮到白棋落子';
+            }
+          }
+          undoBtn.disabled = thinking || history.length === 0 || isAiTurn();
+          resignBtn.disabled = thinking || gameOver || history.length === 0;
+          updateReviewUI();
+        }
+
+        function checkWin(x, y, color) {
+          for (var d = 0; d < 4; d++) {
+            var dx = DIRS[d][0], dy = DIRS[d][1];
+            var cells = [{ x: x, y: y }];
+            var nx = x + dx, ny = y + dy;
+            while (nx >= 0 && nx < N && ny >= 0 && ny < N && board[ny][nx] === color) {
+              cells.push({ x: nx, y: ny }); nx += dx; ny += dy;
+            }
+            nx = x - dx; ny = y - dy;
+            while (nx >= 0 && nx < N && ny >= 0 && ny < N && board[ny][nx] === color) {
+              cells.unshift({ x: nx, y: ny }); nx -= dx; ny -= dy;
+            }
+            if (cells.length >= 5) return cells;
+          }
+          return null;
+        }
+
+        function place(x, y) {
+          if (sealed) return false;
+          if (reviewPos !== null) return false;
+          if (gameOver || board[y][x] !== EMPTY) return false;
+          // 真实落子以 turnPlayer 为准，并把引擎草稿 current 重新对齐，
+          // 即使某次搜索异常中断留下错位的 current 也不会带偏这一手
+          var mover = turnPlayer;
+          current = mover;
+          var elapsed = turnStartedAt ? Math.max(0, Date.now() - turnStartedAt) : 0;
+          board[y][x] = mover;
+          history.push({ x: x, y: y, color: mover, ms: elapsed });
+          pendingMove = null;
+          updatePendingUI();
+          currentArchived = false;   // 局面变了，终局存档标记失效
+          if (mover === BLACK) blackTime += elapsed; else whiteTime += elapsed;
+          clickSound();
+          var win = checkWin(x, y, mover);
+          if (win) {
+            winCells = win;
+            gameOver = true;
+            lastResult = (mover === BLACK ? '黑棋' : '白棋') + '胜';
+            if (mover === BLACK) scores.black++; else scores.white++;
+            syncScore();
+            turnText.textContent = mover === BLACK ? '黑棋获胜！' : '白棋获胜！';
+            if (mode === 'ai') {
+              banner.textContent = mover === BLACK ? '你赢了！五子连珠，漂亮。' : '电脑连成五子，这局它赢了。再来一局？';
+            } else {
+              banner.textContent = (mover === BLACK ? '黑棋' : '白棋') + '连成五子，获胜！';
+            }
+            banner.classList.add('show');
+          } else if (history.length === N * N) {
+            gameOver = true;
+            lastResult = '和棋';
+            scores.draw++;
+            syncScore();
+            turnText.textContent = '棋盘下满，和棋。';
+            banner.textContent = '棋盘下满，平局。';
+            banner.classList.add('show');
+          } else {
+            turnPlayer = mover === BLACK ? WHITE : BLACK;
+            current = turnPlayer;
+          }
+          // 下一手的计时从这一刻起算；终局后停表（currentTurnElapsed 归零）
+          turnStartedAt = Date.now();
+          frozenTurnElapsed = null;
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+          // 终局立即存档：不等用户点重新开始，这局从结束这一刻起就在历史对局里
+          if (gameOver) archiveGame();
+          return true;
+        }
+
+        /* ---------- move record （棋谱） ---------- */
+        var DIFF_NAMES = { easy: '简单', normal: '普通', hard: '困难', master: '大师', zushi: '祖师', daimeng: '呆萌' };
+
+        function renderRecord() {
+          var lt = liveTotals();
+          recordCountEl.textContent = history.length + ' 手' + (undoEvents.length ? ' · 悔棋 ' + undoEvents.length + ' 次' : '') +
+            (history.length ? ' · 用时 黑 ' + fmtClock(lt.black) + ' / 白 ' + fmtClock(lt.white) : '');
+          copyRecordBtn.disabled = history.length === 0;
+          if (!history.length) {
+            recordListEl.innerHTML = '<span class="record-empty">尚未落子，第一手会记在这里。</span>';
+            if (typeof updateReviewUI === 'function') updateReviewUI();
+            return;
+          }
+          function undoChips(pos) {
+            var s = '';
+            for (var u = 0; u < undoEvents.length; u++) {
+              if (undoEvents[u].pos !== pos) continue;
+              var parts = [];
+              for (var r = 0; r < undoEvents[u].removed.length; r++) {
+                var rm = undoEvents[u].removed[r];
+                parts.push((rm.color === BLACK ? '黑' : '白') + ' ' + (rm.x + 1) + ',' + (rm.y + 1));
+              }
+              s += '<span class="rec undo">悔棋：撤回 ' + parts.join('、') + '</span>';
+            }
+            return s;
+          }
+          var html = '';
+          for (var i = 0; i < history.length; i++) {
+            html += undoChips(i);
+            var m = history[i];
+            var cls = 'rec';
+            if (reviewPos !== null) {
+              if (i === reviewPos - 1) cls += ' current';
+              else if (i >= reviewPos) cls += ' future';
+            } else if (i === history.length - 1) {
+              cls += ' last';
+            }
+            html += '<span class="' + cls + '"><b>' + (i + 1) + '</b>' +
+              (m.color === BLACK ? '黑' : '白') + ' ' + (m.x + 1) + ',' + (m.y + 1) +
+              (m.ms != null ? ' · ' + fmtDurShort(m.ms) : '') + '</span>';
+          }
+          html += undoChips(history.length);
+          recordListEl.innerHTML = html;
+          // keep the current review step (or latest move) visible
+          var curEl = recordListEl.querySelector('.rec.current') || recordListEl.querySelector('.rec.last');
+          if (curEl) {
+            recordListEl.scrollTop = Math.max(0, curEl.offsetTop - 24);
+          } else {
+            recordListEl.scrollTop = recordListEl.scrollHeight;
+          }
+          if (typeof updateReviewUI === 'function') updateReviewUI();
+        }
+
+        function recordText() {
+          var lines = [];
+          var diffLabel = DIFF_NAMES[difficulty] || difficulty;
+          if (difficulty === 'daimeng' && daimengPick) diffLabel += '（本局抽中：' + (DIFF_NAMES[daimengPick] || daimengPick) + '）';
+          var head = '五子棋棋谱（' + (mode === 'ai' ? '人机对战 · 难度：' + diffLabel : '双人对弈') + '）';
+          lines.push(head);
+          if (lastResult) lines.push('结果：' + lastResult);
+          var lt2 = liveTotals();
+          lines.push('用时：黑棋 ' + fmtClock(lt2.black) + ' · 白棋 ' + fmtClock(lt2.white) + ' · 全局 ' + fmtClock(lt2.total));
+          lines.push('共 ' + history.length + ' 手（坐标为列,行，与棋盘标注一致）：');
+          function undoLines(pos) {
+            for (var u = 0; u < undoEvents.length; u++) {
+              if (undoEvents[u].pos !== pos) continue;
+              var parts = [];
+              for (var r = 0; r < undoEvents[u].removed.length; r++) {
+                var rm = undoEvents[u].removed[r];
+                parts.push('第 ' + rm.n + ' 手 ' + (rm.color === BLACK ? '黑' : '白') + ' (' + (rm.x + 1) + ',' + (rm.y + 1) + ')');
+              }
+              lines.push('※ 悔棋：撤回' + parts.join('、') + '，回到第 ' + pos + ' 手');
+            }
+          }
+          for (var i = 0; i < history.length; i++) {
+            undoLines(i);
+            var m = history[i];
+            lines.push((i + 1) + '. ' + (m.color === BLACK ? '黑' : '白') + ' (' + (m.x + 1) + ',' + (m.y + 1) + ')' +
+              (m.ms != null ? ' · 用时 ' + fmtMoveDur(m.ms) : ''));
+          }
+          undoLines(history.length);
+          return lines.join('\n');
+        }
+
+        /* ---------- past games archive （历史对局） ---------- */
+        // The live 棋谱 only ever holds the current game: 重新开始 / 切换模式 /
+        // 切换难度 all wipe it, so a finished game used to be gone for good.
+        // archiveGame() snapshots the record (result + every move + undo notes)
+        // the moment a game ends (win / draw / resign), and again BEFORE any of
+        // 重新开始 / 切换模式 / 切换难度 clears an unfinished board; the 历史对局
+        // panel below keeps each snapshot viewable and copyable for this session.
+        // currentArchived marks "the board as it stands is already archived" so
+        // the game-end snapshot and the later restart snapshot never duplicate;
+        // any new move or undo clears the mark, so a changed position re-archives.
+        function copyText(text, btn) {
+          var label = btn.textContent;
+          function done() {
+            btn.textContent = '已复制';
+            setTimeout(function () { btn.textContent = label; }, 1600);
+          }
+          function fallback() {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            document.body.removeChild(ta);
+            if (ok) done();
+            else {
+              btn.textContent = '复制失败，请再试一次';
+              setTimeout(function () { btn.textContent = label; }, 2000);
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, fallback);
+          } else {
+            fallback();
+          }
+        }
+
+        function archiveGame() {
+          if (!history || !history.length) return;
+          if (currentArchived) return;   // 当前局面已按现状存过，防终局存档与重开存档重复
+          var text = recordText();
+          if (!lastResult) text += '\n结果：未结束（中途重开存档）';
+          if (pastGames.length && pastGames[pastGames.length - 1].text === text) { currentArchived = true; return; }
+          var now = new Date();
+          function pad2(n) { return (n < 10 ? '0' : '') + n; }
+          var at = liveTotals();
+          // 结构化存档：不只存棋谱文字，还存每手坐标/用时、悔棋记录与
+          // 轮到谁走，未结束的对局才能凭它把棋盘原样载回来继续下。
+          var movesData = [];
+          for (var mi = 0; mi < history.length; mi++) {
+            movesData.push({ x: history[mi].x, y: history[mi].y, color: history[mi].color, ms: history[mi].ms });
+          }
+          var undoData = [];
+          for (var ui = 0; ui < undoEvents.length; ui++) {
+            var ue = undoEvents[ui];
+            var rem = [];
+            for (var ri2 = 0; ri2 < ue.removed.length; ri2++) {
+              rem.push({ n: ue.removed[ri2].n, x: ue.removed[ri2].x, y: ue.removed[ri2].y, color: ue.removed[ri2].color });
+            }
+            undoData.push({ pos: ue.pos, removed: rem });
+          }
+          pastGames.push({
+            text: text,
+            result: lastResult || '未结束',
+            finished: !!lastResult,
+            moves: history.length,
+            movesData: movesData,
+            undoData: undoData,
+            turn: turnPlayer,
+            mode: mode,
+            difficulty: difficulty,
+            daimengPick: daimengPick,
+            blackMs: at.black,
+            whiteMs: at.white,
+            totalMs: at.total,
+            blackTimeMs: blackTime,
+            whiteTimeMs: whiteTime,
+            time: pad2(now.getHours()) + ':' + pad2(now.getMinutes())
+          });
+          currentArchived = true;
+          renderPastGames();
+        }
+
+        function deletePastGame(idx) {
+          if (idx < 0 || idx >= pastGames.length) return;
+          if (pastGames[idx].sealed) clearSealedSave();   // 删掉封盘记录 = 删掉那份保存，刷新后不再出现
+          pastGames.splice(idx, 1);
+          renderPastGames();
+        }
+
+        function clearPastGames() {
+          if (!pastGames.length) return;
+          pastGames = [];
+          clearSealedSave();
+          renderPastGames();
+        }
+
+        // 把一局未结束的存档原样载回棋盘继续下：棋子、棋谱、悔棋记录、
+        // 双方已用时、模式与难度一并恢复；当前棋盘若有未存档的对局，
+        // 先自动存进历史，不会丢。载入后该条存档从历史里移除（它又变回
+        // 正在进行的对局，终局或再次重开时会重新存档）。
+        function loadPastGame(idx) {
+          if (thinking || sealed) return false;
+          var target = pastGames[idx];
+          if (!target || target.finished || !target.movesData) return false;
+          // 先把手头这局存好（已存档/空盘时 archiveGame 自动跳过）
+          archiveGame();
+          var atIdx = pastGames.indexOf(target);
+          if (atIdx < 0) return false;
+          pastGames.splice(atIdx, 1);
+
+          // 恢复模式与难度（同步顶部按钮状态）
+          mode = target.mode || 'ai';
+          difficulty = target.difficulty || 'normal';
+          if (typeof modeAi !== 'undefined' && modeAi) {
+            modeAi.setAttribute('aria-pressed', mode === 'ai' ? 'true' : 'false');
+            mode2p.setAttribute('aria-pressed', mode === '2p' ? 'true' : 'false');
+            diffRow.style.display = mode === 'ai' ? '' : 'none';
+            document.getElementById('blackCap').textContent = mode === 'ai' ? '黑棋 · 你' : '黑棋';
+            document.getElementById('whiteCap').textContent = mode === 'ai' ? '白棋 · 电脑' : '白棋';
+            for (var db = 0; db < diffBtns.length; db++) {
+              diffBtns[db].setAttribute('aria-pressed', diffBtns[db].getAttribute('data-diff') === difficulty ? 'true' : 'false');
+            }
+          }
+          daimengPick = target.daimengPick || null;
+
+          // 重建棋盘与对局状态
+          thinkGen++;
+          thinking = false;
+          stopThinkUI();
+          if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+          board = [];
+          for (var by = 0; by < N; by++) {
+            var brow = [];
+            for (var bx = 0; bx < N; bx++) brow.push(EMPTY);
+            board.push(brow);
+          }
+          history = [];
+          for (var mi2 = 0; mi2 < target.movesData.length; mi2++) {
+            var mv = target.movesData[mi2];
+            board[mv.y][mv.x] = mv.color;
+            history.push({ x: mv.x, y: mv.y, color: mv.color, ms: mv.ms });
+          }
+          undoEvents = [];
+          if (target.undoData) {
+            for (var ui2 = 0; ui2 < target.undoData.length; ui2++) {
+              var ue2 = target.undoData[ui2];
+              var rem2 = [];
+              for (var ri3 = 0; ri3 < ue2.removed.length; ri3++) {
+                rem2.push({ n: ue2.removed[ri3].n, x: ue2.removed[ri3].x, y: ue2.removed[ri3].y, color: ue2.removed[ri3].color });
+              }
+              undoEvents.push({ pos: ue2.pos, removed: rem2 });
+            }
+          }
+          // 双方用时按已落子各手用时汇总恢复（不含存档时未落子的半手思考）
+          if (target.blackTimeMs != null && target.whiteTimeMs != null) {
+            blackTime = target.blackTimeMs;
+            whiteTime = target.whiteTimeMs;
+          } else {
+            blackTime = 0; whiteTime = 0;
+            for (var ti = 0; ti < history.length; ti++) {
+              if (history[ti].ms != null) {
+                if (history[ti].color === BLACK) blackTime += history[ti].ms; else whiteTime += history[ti].ms;
+              }
+            }
+          }
+          turnPlayer = target.turn || (history.length ? (history[history.length - 1].color === BLACK ? WHITE : BLACK) : BLACK);
+          current = turnPlayer;
+          gameOver = false;
+          winCells = null;
+          lastResult = '';
+          reviewPos = null;
+          frozenTurnElapsed = null;
+          turnStartedAt = Date.now();
+          currentArchived = false;
+          hover = null;
+          tt.clear();
+          banner.classList.remove('show');
+          banner.textContent = '';
+          renderPastGames();
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+          // 载入后把棋盘滚到眼前；轮到电脑时接着让它走
+          var box = document.querySelector('.board-box');
+          if (box && box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          if (target.sealed) {
+            // 恢复的是封盘局：载回后仍保持封盘（遮罩锁定、开关打开），
+            // 并重新写回保存（setSealed 会刷新保存时间）；用户关掉封盘
+            // 开关才解封继续下，解封同时删掉这份保存。防误触开关也按
+            // 封盘时的设置一并恢复。
+            if (target.antiMistouch != null && target.antiMistouch !== antiMistouch) {
+              antiMistouch = !!target.antiMistouch;
+              antiMistouchSwitch.setAttribute('aria-checked', antiMistouch ? 'true' : 'false');
+              if (!antiMistouch) { clearPending(); }
+            }
+            setSealed(true);
+          } else if (isAiTurn()) {
+            scheduleAi();
+          }
+          return true;
+        }
+
+        function renderPastGames() {
+          pastCountEl.textContent = pastGames.length ? pastGames.length + ' 局' : '暂无';
+          if (clearPastBtn) clearPastBtn.style.display = pastGames.length ? '' : 'none';
+          // 保留正在查看的那条（按对象记，不按下标，删前面的条目也不串位）
+          var viewing = null;
+          if (pastViewEl.style.display !== 'none' && pastViewEl.getAttribute('data-idx') != null) {
+            var vi = Number(pastViewEl.getAttribute('data-idx'));
+            if (vi >= 0 && vi < pastGames.length) viewing = pastGames[vi];
+          }
+          pastViewEl.style.display = 'none';
+          pastViewEl.textContent = '';
+          pastViewEl.removeAttribute('data-idx');
+          if (!pastGames.length) {
+            pastListEl.innerHTML = '<span class="record-empty">一局结束或中途重开后，那局的棋谱会自动存到这里，本页打开期间随时可查看、复制。未结束的对局可点「继续对弈」载入棋盘接着下；封盘保存的对局会留在这台设备的浏览器里，刷新页面后仍在这里，点「恢复封盘局」接着下；不需要的记录可点「删除」，或点上方「清空全部」一次删完。</span>';
+            return;
+          }
+          pastListEl.innerHTML = '';
+          for (var i = pastGames.length - 1; i >= 0; i--) {
+            (function (idx) {
+              var g = pastGames[idx];
+              var row = document.createElement('div');
+              row.className = 'past-item' + (g.sealed ? ' sealed-item' : '');
+              var info = document.createElement('span');
+              info.className = 'past-info';
+              var diffLabel = DIFF_NAMES[g.difficulty] || g.difficulty;
+              if (g.difficulty === 'daimeng' && g.daimengPick) diffLabel += '（抽中' + (DIFF_NAMES[g.daimengPick] || g.daimengPick) + '）';
+              info.textContent = '第 ' + (idx + 1) + ' 局 · ' + g.result + ' · ' + g.moves + ' 手 · ' +
+                (g.mode === 'ai' ? '人机 · ' + diffLabel : '双人对弈') + ' · ' + g.time +
+                (g.totalMs != null ? ' · 用时 黑 ' + fmtClock(g.blackMs) + ' / 白 ' + fmtClock(g.whiteMs) + '（共 ' + fmtClock(g.totalMs) + '）' : '');
+              var actions = document.createElement('span');
+              actions.className = 'past-actions';
+              if (!g.finished && g.movesData) {
+                var contBtn = document.createElement('button');
+                contBtn.type = 'button';
+                contBtn.className = 'btn small continue';
+                contBtn.textContent = g.sealed ? '恢复封盘局' : '继续对弈';
+                contBtn.addEventListener('click', function () { loadPastGame(idx); });
+                actions.appendChild(contBtn);
+              }
+              var viewBtn = document.createElement('button');
+              viewBtn.type = 'button';
+              viewBtn.className = 'btn small';
+              viewBtn.textContent = '查看';
+              viewBtn.addEventListener('click', function () {
+                if (pastViewEl.style.display !== 'none' && pastViewEl.getAttribute('data-idx') === String(idx)) {
+                  pastViewEl.style.display = 'none';
+                } else {
+                  pastViewEl.textContent = g.text;
+                  pastViewEl.setAttribute('data-idx', String(idx));
+                  pastViewEl.style.display = 'block';
+                }
+              });
+              var copyBtn = document.createElement('button');
+              copyBtn.type = 'button';
+              copyBtn.className = 'btn small';
+              copyBtn.textContent = '复制棋谱';
+              copyBtn.addEventListener('click', function () { copyText(g.text, copyBtn); });
+              var delBtn = document.createElement('button');
+              delBtn.type = 'button';
+              delBtn.className = 'btn small del';
+              delBtn.textContent = '删除';
+              delBtn.setAttribute('aria-label', '删除第 ' + (idx + 1) + ' 局记录');
+              delBtn.addEventListener('click', function () {
+                if (pastViewEl.getAttribute('data-idx') === String(idx)) {
+                  pastViewEl.style.display = 'none';
+                  pastViewEl.textContent = '';
+                  pastViewEl.removeAttribute('data-idx');
+                }
+                deletePastGame(idx);
+              });
+              actions.appendChild(viewBtn);
+              actions.appendChild(copyBtn);
+              actions.appendChild(delBtn);
+              row.appendChild(info);
+              row.appendChild(actions);
+              pastListEl.appendChild(row);
+              if (viewing === g) {
+                pastViewEl.textContent = g.text;
+                pastViewEl.setAttribute('data-idx', String(idx));
+                pastViewEl.style.display = 'block';
+              }
+            })(i);
+          }
+        }
+
+        function syncScore() {
+          document.getElementById('scoreBlack').textContent = scores.black;
+          document.getElementById('scoreWhite').textContent = scores.white;
+          document.getElementById('scoreDraw').textContent = scores.draw;
+        }
+
+        /* ---------- AI ---------- */
+        function dirScore(x, y, dx, dy, color) {
+          var count = 1, open = 0;
+          var nx = x + dx, ny = y + dy;
+          while (nx >= 0 && nx < N && ny >= 0 && ny < N && board[ny][nx] === color) { count++; nx += dx; ny += dy; }
+          if (nx >= 0 && nx < N && ny >= 0 && ny < N && board[ny][nx] === EMPTY) open++;
+          nx = x - dx; ny = y - dy;
+          while (nx >= 0 && nx < N && ny >= 0 && ny < N && board[ny][nx] === color) { count++; nx -= dx; ny -= dy; }
+          if (nx >= 0 && nx < N && ny >= 0 && ny < N && board[ny][nx] === EMPTY) open++;
+          if (count >= 5) return 10000000;
+          if (open === 0) return 0;
+          if (count === 4) return open === 2 ? 1000000 : 100000;
+          if (count === 3) return open === 2 ? 12000 : 900;
+          if (count === 2) return open === 2 ? 900 : 120;
+          return open === 2 ? 60 : 12;
+        }
+
+        function evaluatePoint(x, y, color) {
+          var total = 0, fours = 0, threes = 0;
+          for (var d = 0; d < 4; d++) {
+            var s = dirScore(x, y, DIRS[d][0], DIRS[d][1], color);
+            total += s;
+            if (s >= 100000) fours++;
+            else if (s >= 12000) threes++;
+          }
+          if (fours >= 2) total += 6000000;
+          else if (fours === 1 && threes >= 1) total += 600000;
+          else if (threes >= 2) total += 400000;
+          return total;
+        }
+
+        /* ----- pattern evaluation + alpha-beta search ----- */
+        var FIVE_T = 90000000;      // pointScore at/above this completes five
+        var WIN_S = 1000000000;     // search terminal score
+        var BRANCH = [12, 10, 9, 8, 7, 6];
+        var DIFFS = {
+          easy:   { depth: 1, defW: 0.9,  blunder: 0.25, nodeLimit: 4000 },
+          normal: { depth: 3, defW: 1.0,  blunder: 0,    nodeLimit: 15000 },
+          hard:   { depth: 4, defW: 1.0,  blunder: 0,    nodeLimit: 40000 },
+          master: { depth: 5, defW: 1.02, blunder: 0,    nodeLimit: 60000 }
+        };
+        var nodeCount = 0;
+        var P_SCORE = { OPEN_FOUR: 2000000, FOUR: 150000, OPEN_THREE: 100000, THREE: 1200, OPEN_TWO: 1000, TWO: 150, ONE: 10 };
+
+        function lineString(x, y, dx, dy, color) {
+          var s = '';
+          for (var k = -4; k <= 4; k++) {
+            if (k === 0) { s += '1'; continue; }
+            var nx = x + dx * k, ny = y + dy * k;
+            if (nx < 0 || nx >= N || ny < 0 || ny >= N) { s += '2'; continue; }
+            var v = board[ny][nx];
+            s += v === EMPTY ? '0' : (v === color ? '1' : '2');
+          }
+          return s;
+        }
+
+        // classify one direction's 9-cell line for the player about to occupy the centre
+        function dirClass(s) {
+          if (s.indexOf('11111') >= 0) return 'FIVE';
+          if (s.indexOf('011110') >= 0) return 'OPEN_FOUR';
+          if (/11110|01111|11011|11101|10111/.test(s)) return 'FOUR';
+          if (/01110|011010|010110/.test(s)) return 'OPEN_THREE';
+          if (/11100|00111|11010|01011|10110|01101/.test(s)) return 'THREE';
+          if (/0110|01010|010010/.test(s)) return 'OPEN_TWO';
+          var best = 0;
+          for (var i = 0; i <= 4; i++) {
+            var w = s.substr(i, 5), ones = 0, blocked = false;
+            for (var j = 0; j < 5; j++) {
+              if (w.charAt(j) === '1') ones++;
+              else if (w.charAt(j) === '2') blocked = true;
+            }
+            if (!blocked && ones > best) best = ones;
+          }
+          if (best >= 3) return 'THREE';
+          if (best === 2) return 'TWO';
+          return 'ONE';
+        }
+
+        // Precomputed direction-class table: a 9-cell line encodes as a base-3
+        // number (0 empty, 1 own, 2 opponent/edge), 3^9 = 19683 entries, each
+        // classified once by the string classifier. Point evaluation then costs
+        // a walk + table lookup per direction instead of string building and
+        // regex tests, which is several times faster inside the search.
+        var DIRCLASS_TABLE = null;
+        (function buildClassTable() {
+          DIRCLASS_TABLE = new Array(19683);
+          for (var code = 0; code < 19683; code++) {
+            var n = code, s = '';
+            for (var k = 0; k < 9; k++) {
+              var dig = n % 3; n = (n - dig) / 3;
+              s += dig === 0 ? '0' : dig === 1 ? '1' : '2';
+            }
+            DIRCLASS_TABLE[code] = dirClass(s);
+          }
+        })();
+
+        function dirClassFast(x, y, dx, dy, color) {
+          var code = 0, mult = 1;
+          for (var k = -4; k <= 4; k++) {
+            var v;
+            if (k === 0) v = 1;
+            else {
+              var nx = x + dx * k, ny = y + dy * k;
+              if (nx < 0 || nx >= N || ny < 0 || ny >= N) v = 2;
+              else { var b = board[ny][nx]; v = b === EMPTY ? 0 : (b === color ? 1 : 2); }
+            }
+            code += v * mult; mult *= 3;
+          }
+          return DIRCLASS_TABLE[code];
+        }
+
+        // strength of playing at (x, y) for color, recognising combined threats
+        function pointScore(x, y, color) {
+          var total = 0, openFours = 0, fours = 0, openThrees = 0, threes = 0;
+          for (var d = 0; d < 4; d++) {
+            var cls = dirClassFast(x, y, DIRS[d][0], DIRS[d][1], color);
+            if (cls === 'FIVE') return 100000000;
+            total += P_SCORE[cls] || 0;
+            if (cls === 'OPEN_FOUR') openFours++;
+            else if (cls === 'FOUR') fours++;
+            else if (cls === 'OPEN_THREE') openThrees++;
+            else if (cls === 'THREE') threes++;
+          }
+          if (openFours > 0) total += 18000000;                    // unstoppable next move
+          else if (fours >= 2) total += 8000000;                   // double four
+          else if (fours === 1 && openThrees >= 1) total += 8000000; // four + live three
+          else if (openThrees >= 2) total += 7000000;              // double live three
+          else if (fours === 1 && threes >= 1) total += 80000;
+          else if (openThrees === 1 && threes >= 1) total += 30000;
+          return total;
+        }
+
+        function genCandidates(P, Q, cfg) {
+          var seen = {}, list = [];
+          for (var i = 0; i < history.length; i++) {
+            var h = history[i];
+            for (var dx = -2; dx <= 2; dx++) for (var dy = -2; dy <= 2; dy++) {
+              var x = h.x + dx, y = h.y + dy;
+              if (x < 0 || x >= N || y < 0 || y >= N || board[y][x] !== EMPTY) continue;
+              var key = x + ',' + y;
+              if (!seen[key]) { seen[key] = 1; list.push({ x: x, y: y, cheap: 0 }); }
+            }
+          }
+          for (var a = 0; a < list.length; a++) {
+            list[a].cheap = evaluatePoint(list[a].x, list[a].y, P) + evaluatePoint(list[a].x, list[a].y, Q);
+          }
+          list.sort(function (p, q) { return q.cheap - p.cheap; });
+          if (list.length > 14) list.length = 14;
+          var out = [];
+          for (var b = 0; b < list.length; b++) {
+            var c = list[b];
+            var atk = pointScore(c.x, c.y, P);
+            var def = pointScore(c.x, c.y, Q) * cfg.defW;
+            out.push({ x: c.x, y: c.y, atk: atk, def: def, ord: Math.max(atk, def) + Math.min(atk, def) * 0.2 });
+          }
+          out.sort(function (p, q) { return q.ord - p.ord; });
+          return out;
+        }
+
+        function search(depth, alpha, beta, ply, cfg) {
+          nodeCount++;
+          var P = current, Q = P === BLACK ? WHITE : BLACK;
+          var cands = genCandidates(P, Q, cfg);
+          if (!cands.length) return 0;
+          var i, c;
+          var t1a = 0, t2a = 0, t1d = 0, t2d = 0;
+          for (i = 0; i < cands.length; i++) {
+            c = cands[i];
+            if (c.atk >= FIVE_T) return WIN_S - ply;
+            if (c.atk > t1a) { t2a = t1a; t1a = c.atk; } else if (c.atk > t2a) t2a = c.atk;
+            if (c.def > t1d) { t2d = t1d; t1d = c.def; } else if (c.def > t2d) t2d = c.def;
+          }
+          if (depth === 0 || nodeCount > cfg.nodeLimit) {
+            return (t1a + t2a * 0.3) - (t1d + t2d * 0.3) * 1.05;
+          }
+          var moves = cands;
+          if (t1d >= FIVE_T) {  // opponent threatens five: only blocking moves matter
+            moves = [];
+            for (i = 0; i < cands.length; i++) if (cands[i].def >= FIVE_T) moves.push(cands[i]);
+          }
+          var n = Math.min(BRANCH[Math.min(ply, BRANCH.length - 1)], moves.length);
+          var best = -Infinity;
+          for (i = 0; i < n; i++) {
+            var m = moves[i];
+            board[m.y][m.x] = P;
+            history.push({ x: m.x, y: m.y, color: P });
+            current = Q;
+            var val;
+            if (checkWin(m.x, m.y, P)) val = WIN_S - ply;
+            else if (history.length === N * N) val = 0;
+            else val = -search(depth - 1, -beta, -alpha, ply + 1, cfg);
+            board[m.y][m.x] = EMPTY;
+            history.pop();
+            current = P;
+            if (val > best) best = val;
+            if (best > alpha) alpha = best;
+            if (alpha >= beta) break;
+          }
+          return best;
+        }
+
+        function computeClassicMove(tier) {
+          if (gameOver) return null;
+          if (history.length === 0) return { x: 9, y: 9 };
+          var effTier = tier || difficulty;
+          var cfg = DIFFS[effTier] || DIFFS.normal;
+          var t0 = Date.now();
+          var P = current, Q = P === BLACK ? WHITE : BLACK;
+          nodeCount = 0;
+          var cands = genCandidates(P, Q, cfg);
+          if (!cands.length) return;
+          var pick = cands[0];
+          if (cfg.depth > 1 && pick.atk < FIVE_T) {
+            var moves = cands, i;
+            var maxDef = 0;
+            for (i = 0; i < cands.length; i++) if (cands[i].def > maxDef) maxDef = cands[i].def;
+            if (maxDef >= FIVE_T) {
+              moves = cands.filter(function (c) { return c.def >= FIVE_T; });
+            }
+            var n = Math.min(BRANCH[0], moves.length);
+            var best = -Infinity, alpha = -Infinity;
+            for (i = 0; i < n; i++) {
+              var m = moves[i];
+              board[m.y][m.x] = P;
+              history.push({ x: m.x, y: m.y, color: P });
+              current = Q;
+              var val;
+              if (checkWin(m.x, m.y, P)) val = WIN_S;
+              else val = -search(cfg.depth - 1, -Infinity, -alpha, 1, cfg);
+              board[m.y][m.x] = EMPTY;
+              history.pop();
+              current = P;
+              if (val > best) { best = val; pick = m; }
+              if (best > alpha) alpha = best;
+            }
+          }
+          if (cfg.blunder && pick.atk < FIVE_T && cands[0].def < FIVE_T && cands.length > 2 && Math.random() < cfg.blunder) {
+            pick = cands[1 + Math.floor(Math.random() * Math.min(2, cands.length - 1))];
+          }
+          lastStats = { difficulty: effTier, depth: cfg.depth, nodes: nodeCount, ms: Date.now() - t0 };
+          return pick;
+        }
+
+        /* ----- 呆萌：每局从简单/普通/困难/大师中随机抽一档，整局固定，下一局重抽 ----- */
+        var DAIMENG_TIERS = ['easy', 'normal', 'hard', 'master'];
+        var daimengPick = null;
+        function drawDaimeng() {
+          daimengPick = DAIMENG_TIERS[Math.floor(Math.random() * DAIMENG_TIERS.length)];
+          return daimengPick;
+        }
+        function computeDaimengMove() {
+          if (!daimengPick) drawDaimeng();
+          return computeClassicMove(daimengPick);
+        }
+
+        function computeAnyMove() {
+          // Hard rule at every difficulty: a move that completes five right
+          // now is played at once — never traded for blocking the opponent's
+          // threat, a deeper search result, or (on easy) a random blunder.
+          if (history.length) {
+            var winsNow = fiveCellsFor(current);
+            if (winsNow.length) {
+              if (difficulty === 'daimeng' && !daimengPick) drawDaimeng();
+              lastStats = { difficulty: difficulty === 'daimeng' ? daimengPick : difficulty, depth: 0, nodes: 0, ms: 0 };
+              return { x: winsNow[0].x, y: winsNow[0].y };
+            }
+          }
+          if (difficulty === 'daimeng') return computeDaimengMove();
+          if (difficulty === 'zushi') return computeZushiMove();
+          return computeClassicMove();
+        }
+
+        /* ----- 祖师 engine: VCT threat search + transposition table + iterative deepening ----- */
+        var ZUSHI_CFG = { defW: 1.0 };
+        var ZUSHI_BUDGET = 15000;     // ms per move, hard cap
+        var ZUSHI_MAX_DEPTH = 20;
+        var lastStats = { difficulty: '', depth: 0, nodes: 0, ms: 0 };
+        var AB_BRANCH = [10, 8, 7, 6, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4];
+        var ZOB = [], zob1 = 0, zob2 = 0;
+        var tt = new Map();
+        var searchAbort = false, searchDeadline = 0, vctNodes = 0;
+        // cooperative yield: the 祖师 search is async and hands control back to
+        // the browser roughly every 50 ms, so a 15 s think never freezes the page
+        var lastYield = 0;
+        function maybeYield() {
+          var now = Date.now();
+          if (now - lastYield >= 50) {
+            lastYield = now;
+            return new Promise(function (res) { setTimeout(res, 0); });
+          }
+          return null;
+        }
+
+        (function initZob() {
+          for (var y = 0; y < N; y++) {
+            var row = [];
+            for (var x = 0; x < N; x++) {
+              row.push([
+                [(Math.random() * 4294967296) >>> 0, (Math.random() * 4294967296) >>> 0],
+                [(Math.random() * 4294967296) >>> 0, (Math.random() * 4294967296) >>> 0]
+              ]);
+            }
+            ZOB.push(row);
+          }
+        })();
+
+        function zobFromBoard() {
+          zob1 = 0; zob2 = 0;
+          for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+            var v = board[y][x];
+            if (v !== EMPTY) { var z = ZOB[y][x][v - 1]; zob1 ^= z[0]; zob2 ^= z[1]; }
+          }
+        }
+
+        function neighborCells() {
+          var seen = {}, list = [];
+          for (var i = 0; i < history.length; i++) {
+            var h = history[i];
+            for (var dx = -2; dx <= 2; dx++) for (var dy = -2; dy <= 2; dy++) {
+              var x = h.x + dx, y = h.y + dy;
+              if (x < 0 || x >= N || y < 0 || y >= N || board[y][x] !== EMPTY) continue;
+              var k = x + ',' + y;
+              if (!seen[k]) { seen[k] = 1; list.push({ x: x, y: y }); }
+            }
+          }
+          return list;
+        }
+
+        function moveThreatRank(x, y, color) {
+          var best = 0;
+          for (var d = 0; d < 4; d++) {
+            var cls = dirClassFast(x, y, DIRS[d][0], DIRS[d][1], color);
+            var r = cls === 'FIVE' ? 6 : cls === 'OPEN_FOUR' ? 5 : cls === 'FOUR' ? 4 : cls === 'OPEN_THREE' ? 3 : cls === 'THREE' ? 2 : cls === 'OPEN_TWO' ? 1 : 0;
+            if (r > best) best = r;
+          }
+          return best;
+        }
+
+        // empty cells where playing color creates at least a four-threat (rank >= minRank)
+        function threatMovesFor(color, minRank) {
+          var cells = neighborCells(), out = [];
+          for (var i = 0; i < cells.length; i++) {
+            var c = cells[i];
+            if (moveThreatRank(c.x, c.y, color) >= minRank) {
+              out.push({ x: c.x, y: c.y, s: pointScore(c.x, c.y, color) });
+            }
+          }
+          out.sort(function (a, b) { return b.s - a.s; });
+          return out;
+        }
+
+        // empty cells where color would complete five in a row
+        function fiveCellsFor(color) {
+          var cells = neighborCells(), out = [];
+          for (var i = 0; i < cells.length; i++) {
+            var c = cells[i];
+            for (var d = 0; d < 4; d++) {
+              if (dirClassFast(c.x, c.y, DIRS[d][0], DIRS[d][1], color) === 'FIVE') { out.push({ x: c.x, y: c.y }); break; }
+            }
+          }
+          return out;
+        }
+
+        function tmpPlace(x, y, color) { board[y][x] = color; history.push({ x: x, y: y, color: color }); }
+        function tmpUndo() { var l = history.pop(); board[l.y][l.x] = EMPTY; }
+
+        // defender must occupy blockCell to stop the four; true if that block still fails to save them
+        async function vctBlockFails(color, opp, blockCell, depth) {
+          tmpPlace(blockCell.x, blockCell.y, opp);
+          var fails;
+          if (checkWin(blockCell.x, blockCell.y, opp)) {
+            fails = false;                       // the block itself completes defender's five
+          } else {
+            var dw = fiveCellsFor(opp);
+            if (dw.length >= 2) {
+              fails = false;                     // block also opened a four for defender: chain broken
+            } else if (dw.length === 1) {
+              tmpPlace(dw[0].x, dw[0].y, color); // attacker is forced to answer defender's four first
+              fails = checkWin(dw[0].x, dw[0].y, color) || await vctAttack(color, depth - 1);
+              tmpUndo();
+            } else {
+              fails = await vctAttack(color, depth - 1);
+            }
+          }
+          tmpUndo();
+          return fails;
+        }
+
+        // does playing m (a four-threat) force a win for color through an unbroken chain of fours?
+        async function vctMoveWins(color, opp, m, depth) {
+          tmpPlace(m.x, m.y, color);
+          var ok = false;
+          if (checkWin(m.x, m.y, color)) ok = true;
+          else if (fiveCellsFor(opp).length === 0) {   // defender has no immediate five of their own
+            var wins = fiveCellsFor(color);
+            if (wins.length >= 2) ok = true;           // open four (or double four): unstoppable
+            else if (wins.length === 1) ok = await vctBlockFails(color, opp, wins[0], depth);
+          }
+          tmpUndo();
+          return ok;
+        }
+
+        // VCT: can color, to move, force a win by continuous four-threats?
+        async function vctAttack(color, depth) {
+          if (depth <= 0) return false;
+          if ((++vctNodes & 255) === 0) {
+            if (Date.now() > searchDeadline || vctNodes > 2000000) return false;
+            var yp = maybeYield(); if (yp) await yp;
+          }
+          var opp = color === BLACK ? WHITE : BLACK;
+          var moves = threatMovesFor(color, 4);
+          for (var i = 0; i < moves.length; i++) {
+            if (await vctMoveWins(color, opp, moves[i], depth)) return true;
+          }
+          return false;
+        }
+
+        async function vctFindMove(color, depth) {
+          var opp = color === BLACK ? WHITE : BLACK;
+          var moves = threatMovesFor(color, 4);
+          for (var i = 0; i < moves.length; i++) {
+            if (await vctMoveWins(color, opp, moves[i], depth)) return moves[i];
+          }
+          return null;
+        }
+
+        function abMake(m, color) {
+          board[m.y][m.x] = color;
+          history.push({ x: m.x, y: m.y, color: color });
+          var z = ZOB[m.y][m.x][color - 1];
+          zob1 ^= z[0]; zob2 ^= z[1];
+          current = color === BLACK ? WHITE : BLACK;
+        }
+        function abUndo(m, color) {
+          current = color;
+          history.pop();
+          board[m.y][m.x] = EMPTY;
+          var z = ZOB[m.y][m.x][color - 1];
+          zob1 ^= z[0]; zob2 ^= z[1];
+        }
+
+        // best 5-in-a-row window through (x, y) for color, counting the centre
+        // as color's own stone and skipping windows blocked by the opponent.
+        // Gap patterns (broken threes, jump fours) score ZERO under the plain
+        // contiguous count, so without this term the cheap pre-ranking prunes
+        // exactly the cells that create double-three / four-three combos —
+        // the engine went blind to them before pointScore ever saw them.
+        function windowBonus(x, y, color) {
+          var best = 0;
+          for (var d = 0; d < 4; d++) {
+            var dx = DIRS[d][0], dy = DIRS[d][1];
+            for (var s = -4; s <= 0; s++) {
+              var cnt = 1, blocked = false;   // centre counts as our stone
+              for (var k = s; k < s + 5; k++) {
+                if (k === 0) continue;
+                var nx = x + dx * k, ny = y + dy * k;
+                if (nx < 0 || nx >= N || ny < 0 || ny >= N) { blocked = true; break; }
+                var v = board[ny][nx];
+                if (v === color) cnt++;
+                else if (v !== EMPTY) { blocked = true; break; }
+              }
+              if (!blocked && cnt > best) best = cnt;
+            }
+          }
+          return best >= 2 ? best * best * 100 : 0;
+        }
+
+        // two-stage candidate generation: a cheap score (contiguous count
+        // plus the gap-aware window bonus above) first ranks every neighbour
+        // cell, then the full pattern evaluator (pointScore) re-scores only
+        // the front-runners plus the tactical hotspot around the last move.
+        // Four-level threats are never pruned by the width limit. This keeps
+        // the strong evaluator's judgement at a per-node cost the search can
+        // actually afford.
+        function genCandidatesStrong(P, Q, limit) {
+          var cells = neighborCells(), i, c;
+          for (i = 0; i < cells.length; i++) {
+            c = cells[i];
+            c.cheap = evaluatePoint(c.x, c.y, P) + evaluatePoint(c.x, c.y, Q)
+              + windowBonus(c.x, c.y, P) + windowBonus(c.x, c.y, Q);
+            c.hot = false;
+          }
+          cells.sort(function (a, b) { return b.cheap - a.cheap; });
+          var keep = Math.max(limit + 10, 32);
+          if (history.length) {
+            var last = history[history.length - 1];
+            for (i = 0; i < cells.length; i++) {
+              c = cells[i];
+              if (Math.abs(c.x - last.x) <= 1 && Math.abs(c.y - last.y) <= 1) c.hot = true;
+            }
+          }
+          var out = [];
+          for (i = 0; i < cells.length; i++) {
+            c = cells[i];
+            if (i >= keep && !c.hot) continue;
+            var atk = pointScore(c.x, c.y, P);
+            var def = pointScore(c.x, c.y, Q);
+            out.push({ x: c.x, y: c.y, atk: atk, def: def, ord: Math.max(atk, def) + Math.min(atk, def) * 0.35 });
+          }
+          out.sort(function (a, b) { return b.ord - a.ord; });
+          var res = [];
+          for (var j = 0; j < out.length; j++) {
+            if (j < limit || out[j].atk >= 150000 || out[j].def >= 150000) res.push(out[j]);
+            if (res.length >= 34) break;
+          }
+          return res;
+        }
+
+        function topThreats(cands) {
+          var t = [0, 0, 0, 0, 0], s = [0, 0, 0, 0, 0], i, v, j;
+          var aMajor = 0, dMajor = 0, aOpen3 = 0, dOpen3 = 0;
+          for (i = 0; i < cands.length; i++) {
+            v = cands[i].atk;
+            if (v >= 100000 && v < 50000000) aMajor++;
+            if (v >= 90000 && v < 150000) aOpen3++;
+            for (j = 0; j < 5; j++) { if (v > t[j]) { t.splice(j, 0, v); t.length = 5; break; } }
+            v = cands[i].def;
+            if (v >= 100000 && v < 50000000) dMajor++;
+            if (v >= 90000 && v < 150000) dOpen3++;
+            for (j = 0; j < 5; j++) { if (v > s[j]) { s.splice(j, 0, v); s.length = 5; break; } }
+          }
+          return { atk: t, def: s, aMajor: aMajor, dMajor: dMajor, aOpen3: aOpen3, dOpen3: dOpen3 };
+        }
+
+        function staticEval(cands) {
+          var t = topThreats(cands);
+          var atkSum = t.atk[0] + t.atk[1] * 0.45 + t.atk[2] * 0.22 + t.atk[3] * 0.12 + t.atk[4] * 0.07;
+          var defSum = t.def[0] + t.def[1] * 0.45 + t.def[2] * 0.22 + t.def[3] * 0.12 + t.def[4] * 0.07;
+          // several simultaneous three/four-level threats cannot all be answered
+          // with one stone a move: price the pile-up explicitly
+          if (t.aMajor > 1) atkSum += (t.aMajor - 1) * 60000;
+          if (t.dMajor > 1) defSum += (t.dMajor - 1) * 70000;
+          // several open threes at once also outrun a one-stone-per-move defence
+          if (t.aOpen3 > 1) atkSum += (t.aOpen3 - 1) * 30000;
+          if (t.dOpen3 > 1) defSum += (t.dOpen3 - 1) * 35000;
+          return atkSum - defSum * 1.12;
+        }
+
+        // quiescence: at the horizon, keep searching while any four-level
+        // threat is on the board, so a forced four-chain is never cut off
+        // mid-flight. Three-level threats extend the horizon ONLY when one
+        // side can create a decisive combo in one move (double three or
+        // four-three, pointScore >= 7,000,000): a lone open three is priced
+        // by staticEval and answerable, but a combo is exactly how a strong
+        // human outplays a horizon-limited engine — and gating on the combo
+        // keeps quiet positions from exploding the node count.
+        async function qSearch(alpha, beta, ply) {
+          if ((++nodeCount & 511) === 0) {
+            if (Date.now() > searchDeadline) searchAbort = true;
+            var yp = maybeYield(); if (yp) await yp;
+          }
+          if (searchAbort) return 0;
+          var P = current, Q = P === BLACK ? WHITE : BLACK;
+          var cands = genCandidatesStrong(P, Q, 12);
+          if (!cands.length) return 0;
+          var t = topThreats(cands);
+          if (t.atk[0] >= FIVE_T) return WIN_S - ply;
+          var stand = staticEval(cands);
+          var fourLevel = t.atk[0] >= 150000 || t.def[0] >= 150000;
+          var comboLevel = t.atk[0] >= 7000000 || t.def[0] >= 7000000;
+          if (ply >= 24 || (!fourLevel && !comboLevel)) return stand;
+          var moves = [], i;
+          var moveFloor = (comboLevel && !fourLevel) ? 100000 : 150000;
+          for (i = 0; i < cands.length; i++) {
+            if (t.def[0] >= FIVE_T) { if (cands[i].def >= FIVE_T) moves.push(cands[i]); }
+            else if (cands[i].atk >= moveFloor || cands[i].def >= moveFloor) moves.push(cands[i]);
+          }
+          if (!moves.length) return stand;
+          if (moves.length > 7) moves.length = 7;
+          var best = stand;
+          if (best > alpha) alpha = best;
+          if (alpha >= beta) return best;
+          for (i = 0; i < moves.length; i++) {
+            var m = moves[i];
+            abMake(m, P);
+            var val;
+            if (checkWin(m.x, m.y, P)) val = WIN_S - ply;
+            else if (history.length === N * N) val = 0;
+            else val = -await qSearch(-beta, -alpha, ply + 1);
+            abUndo(m, P);
+            if (searchAbort) return 0;
+            if (val > best) best = val;
+            if (best > alpha) alpha = best;
+            if (alpha >= beta) break;
+          }
+          return best;
+        }
+
+        async function abSearch(depth, alpha, beta, ply) {
+          if ((++nodeCount & 511) === 0) {
+            if (Date.now() > searchDeadline) searchAbort = true;
+            var yp = maybeYield(); if (yp) await yp;
+          }
+          if (searchAbort) return 0;
+          var P = current, Q = P === BLACK ? WHITE : BLACK;
+          var key = zob1 + ',' + zob2;
+          var ent = tt.get(key), ttMove = null;
+          if (ent) {
+            ttMove = ent.best;
+            if (ent.depth >= depth) {
+              if (ent.flag === 0) return ent.value;
+              if (ent.flag === 1) { if (ent.value > alpha) alpha = ent.value; }
+              else if (ent.value < beta) beta = ent.value;
+              if (alpha >= beta) return ent.value;
+            }
+          }
+          var cands = genCandidatesStrong(P, Q, 18);
+          if (!cands.length) return 0;
+          var i, c, t1a = 0, t2a = 0, t1d = 0, t2d = 0;
+          for (i = 0; i < cands.length; i++) {
+            c = cands[i];
+            if (c.atk >= FIVE_T) return WIN_S - ply;
+            if (c.atk > t1a) { t2a = t1a; t1a = c.atk; } else if (c.atk > t2a) t2a = c.atk;
+            if (c.def > t1d) { t2d = t1d; t1d = c.def; } else if (c.def > t2d) t2d = c.def;
+          }
+          if (depth === 0) return await qSearch(alpha, beta, ply);
+          var moves = cands;
+          if (t1d >= FIVE_T) {   // opponent threatens five: only blocking moves are legal candidates
+            moves = [];
+            for (i = 0; i < cands.length; i++) if (cands[i].def >= FIVE_T) moves.push(cands[i]);
+          }
+          if (ttMove) {
+            for (i = 0; i < moves.length; i++) {
+              if (moves[i].x === ttMove.x && moves[i].y === ttMove.y) {
+                moves.unshift(moves.splice(i, 1)[0]);
+                break;
+              }
+            }
+          }
+          var n = Math.min(AB_BRANCH[Math.min(ply, AB_BRANCH.length - 1)], moves.length);
+          var crit = 0;
+          for (i = 0; i < moves.length; i++) if (moves[i].atk >= 150000 || moves[i].def >= 150000) crit++;
+          if (crit > n) n = Math.min(crit, moves.length);
+          var best = -Infinity, bestMove = null, a = alpha;
+          for (i = 0; i < n; i++) {
+            var m = moves[i];
+            abMake(m, P);
+            var val;
+            if (checkWin(m.x, m.y, P)) val = WIN_S - ply;
+            else if (history.length === N * N) val = 0;
+            else val = -await abSearch(depth - 1, -beta, -a, ply + 1);
+            abUndo(m, P);
+            if (searchAbort) return 0;
+            if (val > best) { best = val; bestMove = m; }
+            if (best > a) a = best;
+            if (a >= beta) break;
+          }
+          if (bestMove) {
+            var flag = best <= alpha ? 2 : (best >= beta ? 1 : 0);
+            if (tt.size > 300000) tt.clear();
+            tt.set(key, { depth: depth, flag: flag, value: best, best: { x: bestMove.x, y: bestMove.y } });
+          }
+          return best;
+        }
+
+        async function computeZushiMove() {
+          var P = current, Q = P === BLACK ? WHITE : BLACK;
+          if (history.length === 0) return { x: 9, y: 9 };
+          var start = Date.now();
+          nodeCount = 0; vctNodes = 0; searchAbort = false;
+          zobFromBoard();
+          var cands = genCandidatesStrong(P, Q, 14);
+          if (!cands.length) return null;
+          // An immediate five wins on the spot, so scan EVERY candidate for
+          // it. Checking only cands[0] is not enough: candidates are ordered
+          // by a blended attack/defence score, and when the opponent also
+          // threatens five, the blocking cell can outrank our own winning
+          // cell — after which the must-block narrowing below throws the
+          // winning move away entirely. (Regression: white missed (9,4) and
+          // blocked at (7,7) instead of winning at once.)
+          for (var wi = 0; wi < cands.length; wi++) {
+            if (cands[wi].atk >= FIVE_T) {
+              lastStats = { difficulty: 'zushi', depth: 0, nodes: nodeCount, ms: Date.now() - start };
+              return { x: cands[wi].x, y: cands[wi].y };
+            }
+          }
+          var mustBlock = [], i, c;
+          for (i = 0; i < cands.length; i++) if (cands[i].def >= FIVE_T) mustBlock.push(cands[i]);
+          var defenseSet = null;
+          if (!mustBlock.length) {
+            // 1) forced win by continuous fours (VCT)? a verified forced win is
+            // played at once.
+            searchDeadline = start + Math.min(4000, ZUSHI_BUDGET * 0.25);
+            var vm = await vctFindMove(P, 15);
+            if (vm) {
+              lastStats = { difficulty: 'zushi', depth: 0, nodes: nodeCount + vctNodes, ms: Date.now() - start };
+              return { x: vm.x, y: vm.y };
+            }
+            // 2) opponent holds a VCT: collect the moves that break the chain
+            // (plus any move that creates a four of our own, which steals the
+            // tempo), but do NOT play one blindly — the opponent may hold a
+            // second, non-four threat (double three, four-three) that the
+            // chain-breaker ignores. The set only narrows the root candidates;
+            // the alpha-beta search below still compares them.
+            vctNodes = 0;
+            searchDeadline = Date.now() + Math.min(2000, ZUSHI_BUDGET * 0.3);
+            if (await vctAttack(Q, 15)) {
+              defenseSet = [];
+              var phaseCap = start + ZUSHI_BUDGET * 0.3;
+              var tries = Math.min(14, cands.length);
+              for (i = 0; i < tries; i++) {
+                c = cands[i];
+                if (c.atk >= 150000) { defenseSet.push(c); continue; }
+                tmpPlace(c.x, c.y, P);
+                vctNodes = 0;
+                searchDeadline = Math.min(Date.now() + 500, phaseCap);
+                var still = await vctAttack(Q, 15);
+                tmpUndo();
+                if (!still) defenseSet.push(c);
+                if (Date.now() > phaseCap) break;
+              }
+              if (!defenseSet.length) defenseSet = null;
+            }
+          }
+          // 2b) opponent threatens a decisive three-combo next move (double
+          // three or four-three: their best cell is worth >= 7,000,000) and we
+          // hold no four-threat of our own to seize the tempo: narrow the root
+          // to genuine answers — cells that blunt that combo (def >= open
+          // three) or build a counter-threat of our own — so the search spends
+          // the whole budget comparing defences instead of wandering moves.
+          var threatSet = null;
+          if (!mustBlock.length && !defenseSet) {
+            var oppBest = 0, myBest = 0, ci2;
+            for (ci2 = 0; ci2 < cands.length; ci2++) {
+              if (cands[ci2].def > oppBest) oppBest = cands[ci2].def;
+              if (cands[ci2].atk > myBest) myBest = cands[ci2].atk;
+            }
+            if (oppBest >= 7000000 && myBest < 150000) {
+              threatSet = [];
+              for (ci2 = 0; ci2 < cands.length; ci2++) {
+                if (cands[ci2].def >= 100000 || cands[ci2].atk >= 100000) threatSet.push(cands[ci2]);
+              }
+              if (!threatSet.length) threatSet = null;
+            }
+          }
+          // 3) time-limited iterative deepening alpha-beta over a transposition table
+          searchDeadline = start + ZUSHI_BUDGET;
+          searchAbort = false;
+          var rootMoves = mustBlock.length ? mustBlock.slice()
+            : (defenseSet ? defenseSet.slice()
+              : (threatSet ? threatSet.slice() : cands.slice(0, 14)));
+          if (!mustBlock.length && !defenseSet && !threatSet) {
+            // never let the root width cut a four-level attack or block
+            for (i = 14; i < cands.length && rootMoves.length < 20; i++) {
+              if (cands[i].atk >= 150000 || cands[i].def >= 150000) rootMoves.push(cands[i]);
+            }
+            // and never cut the two best blocks against an open-three-or-
+            // better threat: an unblocked open three ripens into an open
+            // four two plies later, which is how the old build lost real
+            // games — the block cells score low on the blended root order
+            // (their attack value is near zero), so width alone drops them
+            var bestDef1 = null, bestDef2 = null;
+            for (i = 0; i < cands.length; i++) {
+              if (cands[i].def < 100000) continue;
+              if (!bestDef1 || cands[i].def > bestDef1.def) { bestDef2 = bestDef1; bestDef1 = cands[i]; }
+              else if (!bestDef2 || cands[i].def > bestDef2.def) bestDef2 = cands[i];
+            }
+            if (bestDef1 && rootMoves.indexOf(bestDef1) < 0) rootMoves.push(bestDef1);
+            if (bestDef2 && rootMoves.indexOf(bestDef2) < 0) rootMoves.push(bestDef2);
+          }
+          var bestMove = rootMoves[0];
+          var completedDepth = 0;
+          for (var depth = 1; depth <= ZUSHI_MAX_DEPTH; depth++) {
+            var alpha = -Infinity, iterBest = null, iterVal = -Infinity, aborted = false;
+            for (i = 0; i < rootMoves.length; i++) {
+              var m = rootMoves[i];
+              abMake(m, P);
+              var val;
+              if (checkWin(m.x, m.y, P)) val = WIN_S;
+              else if (history.length === N * N) val = 0;
+              else if (i === 0) val = -await abSearch(depth - 1, -Infinity, Infinity, 1);
+              else {
+                // PVS scout window; a bound is not a value, so any move that
+                // beats alpha is re-searched with a full window before it
+                // is allowed to become the root choice
+                val = -await abSearch(depth - 1, -alpha - 1, -alpha, 1);
+                if (!searchAbort && val > alpha) val = -await abSearch(depth - 1, -Infinity, -alpha, 1);
+              }
+              abUndo(m, P);
+              if (searchAbort) { aborted = true; break; }
+              if (val > iterVal) { iterVal = val; iterBest = m; }
+              if (val > alpha) alpha = val;
+            }
+            if (aborted || !iterBest) break;
+            bestMove = iterBest;
+            completedDepth = depth;
+            rootMoves.splice(rootMoves.indexOf(iterBest), 1);
+            rootMoves.unshift(iterBest);
+            if (iterVal >= WIN_S - 100) break;
+            if (Date.now() > searchDeadline) break;
+          }
+          lastStats = { difficulty: 'zushi', depth: completedDepth, nodes: nodeCount + vctNodes, ms: Date.now() - start };
+          return { x: bestMove.x, y: bestMove.y };
+        }
+
+        var thinkTimer = null, thinkStart = 0;
+        function startThinkUI() {
+          thinking = true;
+          thinkStart = Date.now();
+          document.getElementById('restartBtn').disabled = true;
+          modeAi.disabled = true;
+          mode2p.disabled = true;
+          for (var i = 0; i < diffBtns.length; i++) diffBtns[i].disabled = true;
+          updateStatus();
+          turnText.textContent = '电脑思考中… 已思考 0 秒';
+          thinkTimer = setInterval(function () {
+            if (!isAiTurn()) { stopThinkUI(); return; }
+            var s = Math.floor((Date.now() - thinkStart) / 1000);
+            turnText.textContent = '电脑思考中… 已思考 ' + s + ' 秒';
+          }, 500);
+        }
+        function stopThinkUI() {
+          if (thinkTimer) { clearInterval(thinkTimer); thinkTimer = null; }
+          if (thinking) {
+            thinking = false;
+            document.getElementById('restartBtn').disabled = false;
+            modeAi.disabled = false;
+            mode2p.disabled = false;
+            for (var i = 0; i < diffBtns.length; i++) diffBtns[i].disabled = false;
+            if (sealed) updateSealUI();   // 思考中封盘的，思考结束也别把锁定解开
+          }
+        }
+
+        function aiMove() {
+          if (gameOver || mode !== 'ai') return;
+          var gen = thinkGen;
+          thinkBaseLen = history.length;
+          if (difficulty === 'zushi') startThinkUI();
+          var r = computeAnyMove();
+          if (r && typeof r.then === 'function') {
+            r.then(function (m) {
+              if (gen !== thinkGen) return;   // game was reset while thinking: discard
+              stopThinkUI();
+              if (m && !gameOver && mode === 'ai' && isAiTurn()) place(m.x, m.y);
+            }, function () { stopThinkUI(); });
+          } else {
+            stopThinkUI();
+            if (r) place(r.x, r.y);
+          }
+        }
+
+        function scheduleAi() {
+          if (sealed || !isAiTurn()) return;
+          updateStatus();
+          aiTimer = setTimeout(function () { aiTimer = null; aiMove(); }, 420);
+        }
+
+        /* ---------- sound ---------- */
+        var audioCtx = null;
+        function clickSound() {
+          try {
+            if (!audioCtx) {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return;
+              audioCtx = new AC();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            var t = audioCtx.currentTime;
+            var osc = audioCtx.createOscillator();
+            var gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(620, t);
+            osc.frequency.exponentialRampToValueAtTime(180, t + 0.07);
+            gain.gain.setValueAtTime(0.16, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(t); osc.stop(t + 0.1);
+          } catch (e) { /* sound is optional */ }
+        }
+
+        /* ---------- input ---------- */
+        function eventCell(evt) {
+          var rect = canvas.getBoundingClientRect();
+          var cx = (evt.touches ? evt.touches[0].clientX : evt.clientX) - rect.left;
+          var cy = (evt.touches ? evt.touches[0].clientY : evt.clientY) - rect.top;
+          var x = Math.round((cx - pad) / cell);
+          var y = Math.round((cy - pad) / cell);
+          if (x < 0 || x >= N || y < 0 || y >= N) return null;
+          // reject taps too far from the nearest intersection
+          if (Math.abs(cx - px(x)) > cell * 0.62 || Math.abs(cy - py(y)) > cell * 0.62) return null;
+          return { x: x, y: y };
+        }
+
+        canvas.addEventListener('pointerdown', function (evt) {
+          if (sealed || reviewPos !== null || gameOver || isAiTurn()) return;
+          var c = eventCell(evt);
+          if (!c) return;
+          if (antiMistouch) {
+            // 防误触第一步：只选点画预览子，不落子；点已占位置不改选点，
+            // 改点其他空位则把预览子移过去，等确认/取消完成第二步
+            if (board[c.y][c.x] !== EMPTY) return;
+            setPending(c.x, c.y);
+            return;
+          }
+          if (place(c.x, c.y)) scheduleAi();
+        });
+        canvas.addEventListener('pointermove', function (evt) {
+          if (evt.pointerType === 'touch') return;
+          var c = eventCell(evt);
+          var changed = (!c && hover) || (c && (!hover || hover.x !== c.x || hover.y !== c.y));
+          hover = c;
+          if (changed) draw();
+        });
+        canvas.addEventListener('pointerleave', function () {
+          if (hover) { hover = null; draw(); }
+        });
+
+        /* ---------- controls ---------- */
+        var modeAi = document.getElementById('modeAi');
+        var mode2p = document.getElementById('mode2p');
+        var diffRow = document.getElementById('diffRow');
+        function setMode(m) {
+          if (thinking || sealed) return;
+          archiveGame();   // snapshot the current game before the switch wipes it
+          mode = m;
+          modeAi.setAttribute('aria-pressed', m === 'ai' ? 'true' : 'false');
+          mode2p.setAttribute('aria-pressed', m === '2p' ? 'true' : 'false');
+          diffRow.style.display = m === 'ai' ? '' : 'none';
+          document.getElementById('blackCap').textContent = m === 'ai' ? '黑棋 · 你' : '黑棋';
+          document.getElementById('whiteCap').textContent = m === 'ai' ? '白棋 · 电脑' : '白棋';
+          reset();
+        }
+        modeAi.addEventListener('click', function () { setMode('ai'); });
+        mode2p.addEventListener('click', function () { setMode('2p'); });
+
+        /* ---------- 防误触 / 封盘开关 ---------- */
+        antiMistouchSwitch.addEventListener('click', function () {
+          antiMistouch = !antiMistouch;
+          antiMistouchSwitch.setAttribute('aria-checked', antiMistouch ? 'true' : 'false');
+          if (!antiMistouch) { clearPending(); draw(); }
+        });
+        sealSwitch.addEventListener('click', function () { setSealed(!sealed); });
+        document.getElementById('sealUnsealBtn').addEventListener('click', function () { setSealed(false); });
+        pendingConfirmBtn.addEventListener('click', function () { confirmPending(); });
+        pendingCancelBtn.addEventListener('click', function () { clearPending(); draw(); });
+
+        var diffBtns = diffRow.querySelectorAll('[data-diff]');
+        for (var k = 0; k < diffBtns.length; k++) {
+          diffBtns[k].addEventListener('click', function () {
+            if (thinking || sealed) return;
+            archiveGame();   // snapshot under the OLD difficulty label before switching
+            difficulty = this.getAttribute('data-diff');
+            for (var j = 0; j < diffBtns.length; j++) {
+              diffBtns[j].setAttribute('aria-pressed', diffBtns[j] === this ? 'true' : 'false');
+            }
+            reset();
+          });
+        }
+
+        /* ---------- review controls ---------- */
+        reviewBackBtn.addEventListener('click', function () { reviewBackOne(); });
+        reviewFwdBtn.addEventListener('click', function () { reviewForwardOne(); });
+        reviewExitBtn.addEventListener('click', function () { exitReview(); });
+        function doReviewJump() {
+          if (!history || !history.length) return;
+          var raw = String(reviewJumpInput.value || '').trim();
+          if (raw === '') {
+            reviewHintEl.textContent = '请先填入步数（0–' + history.length + '），例如填 10 就跳到第 10 手之后的局面。';
+            reviewHintEl.classList.add('error');
+            reviewJumpInput.focus();
+            return;
+          }
+          var n = Number(raw);
+          if (!isFinite(n) || Math.floor(n) !== n || n < 0 || n > history.length) {
+            reviewHintEl.textContent = '步数需在 0–' + history.length + ' 之间，当前共 ' + history.length + ' 手。';
+            reviewHintEl.classList.add('error');
+            reviewJumpInput.focus();
+            reviewJumpInput.select();
+            return;
+          }
+          reviewHintEl.classList.remove('error');
+          if (n === history.length) {
+            // jumping to the final move = back to live end position
+            exitReview();
+            reviewHintEl.textContent = '已跳到第 ' + n + ' 手（终局）。点「复盘一步」可再往回看。';
+          } else {
+            setReviewPos(n);
+            reviewHintEl.textContent = n === 0 ? '已跳到开局（第 0 步）。点「前进一手」逐步往后看，或点「回到终局」。' : '已从第 ' + n + ' 步开始复盘：棋盘显示前 ' + n + ' 手。点「复盘一步」再退一手，「前进一手」往后一手。';
+          }
+        }
+        reviewJumpBtn.addEventListener('click', doReviewJump);
+        reviewJumpInput.addEventListener('keydown', function (evt) {
+          if (evt.key === 'Enter') { evt.preventDefault(); doReviewJump(); }
+        });
+        reviewJumpInput.addEventListener('input', function () { reviewHintEl.classList.remove('error'); });
+
+        function doUndo() {
+          if (sealed || thinking || reviewPos !== null || isAiTurn() || history.length === 0) return;
+          clearPending();
+          var steps = mode === 'ai' ? Math.min(2, history.length) : 1;
+          // in AI mode, if the game ended on the player's move, one step is enough
+          if (mode === 'ai' && gameOver && history.length && history[history.length - 1].color === BLACK) steps = 1;
+          var startIdx = history.length - steps;
+          var removed = [];
+          for (var j = 0; j < steps; j++) {
+            var hm = history[startIdx + j];
+            removed.push({ n: startIdx + j + 1, x: hm.x, y: hm.y, color: hm.color });
+          }
+          for (var i = 0; i < steps; i++) {
+            var last = history.pop();
+            board[last.y][last.x] = EMPTY;
+            // 撤回的手用时一并退回，不计入双方总用时
+            if (last.ms != null) {
+              if (last.color === BLACK) blackTime = Math.max(0, blackTime - last.ms);
+              else whiteTime = Math.max(0, whiteTime - last.ms);
+            }
+          }
+          undoEvents.push({ pos: history.length, removed: removed });
+          currentArchived = false;   // 悔棋改了局面，之前若已按终局存档，重开时按新局面再存一份
+          gameOver = false;
+          winCells = null;
+          lastResult = '';
+          banner.classList.remove('show');
+          current = history.length ? (history[history.length - 1].color === BLACK ? WHITE : BLACK) : BLACK;
+          if (mode === 'ai') current = BLACK;
+          turnPlayer = current;
+          turnText.textContent = mode === 'ai' ? '轮到你落子（黑棋）' : (turnPlayer === BLACK ? '轮到黑棋落子' : '轮到白棋落子');
+          turnStartedAt = Date.now();
+          frozenTurnElapsed = null;
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+        }
+        undoBtn.addEventListener('click', doUndo);
+
+        resignBtn.addEventListener('click', function () {
+          if (sealed || thinking || reviewPos !== null || gameOver || history.length === 0) return;
+          clearPending();
+          var loser = turnPlayer;
+          var winner = loser === BLACK ? WHITE : BLACK;
+          // 认输前这一手的思考时间计入认输方用时，随后停表
+          var resignElapsed = turnStartedAt ? Math.max(0, Date.now() - turnStartedAt) : 0;
+          if (loser === BLACK) blackTime += resignElapsed; else whiteTime += resignElapsed;
+          if (winner === BLACK) scores.black++; else scores.white++;
+          syncScore();
+          gameOver = true;
+          lastResult = (winner === BLACK ? '黑棋' : '白棋') + '胜（对方认输）';
+          turnText.textContent = (winner === BLACK ? '黑棋' : '白棋') + '获胜（对方认输）';
+          banner.textContent = (loser === BLACK ? '黑棋' : '白棋') + '认输，' + (winner === BLACK ? '黑棋' : '白棋') + '获胜。';
+          banner.classList.add('show');
+          renderRecord();
+          updateStatus();
+          updateClocks();
+          draw();
+          archiveGame();   // 认输即终局，立即存档
+        });
+
+        document.getElementById('restartBtn').addEventListener('click', function () {
+          if (thinking || sealed) return;
+          archiveGame();   // the finished/abandoned game goes to 历史对局 before the board clears
+          reset();
+        });
+
+        copyRecordBtn.addEventListener('click', function () {
+          if (!history.length) return;
+          copyText(recordText(), copyRecordBtn);
+        });
+
+        if (clearPastBtn) {
+          clearPastBtn.addEventListener('click', function () { clearPastGames(); });
+        }
+
+        window.addEventListener('resize', resize);
+
+        // test hook: lets automated checks drive the engines and inspect the board
+        window.__gomoku = {
+          reset: reset,
+          place: place,
+          board: function () { return board; },
+          history: function () { return history; },
+          current: function () { return turnPlayer; },
+          gameOver: function () { return gameOver; },
+          setMode: setMode,
+          setDifficulty: function (d) { difficulty = d; daimengPick = null; },
+          difficulty: function () { return difficulty; },
+          daimengPick: function () { return daimengPick; },
+          stats: function () { return lastStats; },
+          recordText: recordText,
+          archiveGame: archiveGame,
+          pastGames: function () { return pastGames; },
+          loadPastGame: loadPastGame,
+          deletePastGame: deletePastGame,
+          clearPastGames: clearPastGames,
+          undo: function () { doUndo(); },
+          undoEvents: function () { return undoEvents; },
+          thinking: function () { return thinking; },
+          setBudget: function (ms) { ZUSHI_BUDGET = ms; },
+          computeMove: function () { return computeAnyMove(); },
+          vctAttack: function (color, depth) {
+            vctNodes = 0;
+            searchDeadline = Date.now() + 3000;
+            return vctAttack(color, depth || 11);
+          },
+          pointScore: pointScore,
+          antiMistouch: function () { return antiMistouch; },
+          setAntiMistouch: function (on) {
+            antiMistouch = !!on;
+            antiMistouchSwitch.setAttribute('aria-checked', antiMistouch ? 'true' : 'false');
+            if (!antiMistouch) { clearPending(); draw(); }
+          },
+          pending: function () { return pendingMove ? { x: pendingMove.x, y: pendingMove.y } : null; },
+          setPending: function (x, y) { setPending(x, y); },
+          confirmPending: function () { confirmPending(); },
+          cancelPending: function () { clearPending(); draw(); },
+          sealed: function () { return sealed; },
+          setSealed: function (on) { setSealed(on); },
+          sealedSave: function () { return readSealedSave(); },
+          clearSealedSave: function () { clearSealedSave(); },
+          reviewPos: function () { return reviewPos; },
+          setReviewPos: setReviewPos,
+          exitReview: exitReview,
+          reviewBackOne: reviewBackOne,
+          reviewForwardOne: reviewForwardOne,
+          times: function () {
+            var t = liveTotals();
+            return {
+              blackMs: t.black, whiteMs: t.white, totalMs: t.total,
+              black: fmtClock(t.black), white: fmtClock(t.white), total: fmtClock(t.total),
+              moves: history.map(function (m) { return m.ms == null ? null : m.ms; })
+            };
+          }
+        };
+
+        // live clock: refresh the 用时 bar four times a second; the 棋谱
+        // header totals only need a once-a-second refresh
+        var lastRecordSec = -1;
+        clockTimer = setInterval(function () {
+          updateClocks();
+          if (!gameOver && reviewPos === null && history && history.length) {
+            var sec = Math.floor(Date.now() / 1000);
+            if (sec !== lastRecordSec) {
+              lastRecordSec = sec;
+              var lt = liveTotals();
+              recordCountEl.textContent = history.length + ' 手' + (undoEvents.length ? ' · 悔棋 ' + undoEvents.length + ' 次' : '') +
+                ' · 用时 黑 ' + fmtClock(lt.black) + ' / 白 ' + fmtClock(lt.white);
+            }
+          }
+        }, 250);
+
+        reset();
+        restoreSealedIntoPast();
+        resize();
+      })();
+    </script>
+  </body>
+</html>
