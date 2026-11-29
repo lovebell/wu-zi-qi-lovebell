@@ -5,6 +5,10 @@
 
 ![五子棋界面](photo_2026-11-29_09-44-08.jpg)
 
+## 示例对局
+
+- [执黑 177 手胜祖师（2026-11-29）](examples/177-win-vs-grandmaster.md)：人机对战、祖师难度，36 分 47 秒取胜，附终局截图与可交互复盘页。
+
 > English version below. / 英文说明见下文。
 
 ## 中文说明
@@ -72,6 +76,10 @@ AI 每局开局有变化：连续开两局，前几步不会完全相同。
 ## English
 
 Gomoku (Five in a Row) on a 19×19 board, in a single self-contained HTML file. Works offline. The AI runs entirely on your device — no internet, no account needed.
+
+### Example game
+
+- [Black wins in 177 moves against Grandmaster (2026-11-29)](examples/177-win-vs-grandmaster.md): human vs AI on Grandmaster difficulty, won in 36 minutes 47 seconds, with the final board screenshot and an interactive replay page.
 
 ### How to play
 
