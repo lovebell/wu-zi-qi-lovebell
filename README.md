@@ -1,6 +1,8 @@
-Lovebell版本的特点：五档难度、复盘功能、棋谱和历史对局、防误触确认（针对手机操作）、暂时封盘功能
+<img width="635" height="1280" alt="photo_2026-11-29_09-44-08" src="https://github.com/user-attachments/assets/d6028bf6-ddd5-4f9c-8555-3a8222a4e983" />
 
-# 五子棋 V1.0 Lovebell版
+五子棋 Lovebell版本的特点：五档难度、复盘功能、棋谱和历史对局、防误触确认（特别针对手机操作）、暂时封盘功能
+
+# 五子棋 Lovebell版 V1.0 
 
 19 路五子棋，单文件 HTML，离线可用，AI 全在本地运行，不用联网，不用账号。
 
