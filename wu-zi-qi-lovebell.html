@@ -517,7 +517,7 @@
         <p>暂时封盘：下到半途有事离开，打开「历史对局」下方的「暂时封盘」开关即可封盘——棋盘被遮罩锁定，双方计时暂停，落子、悔棋、认输、复盘、切换模式与重新开始都不能操作。封盘的同时，当前对局（棋子、棋谱、悔棋记录、双方已用时、模式与难度、轮到谁走）连同封盘状态会保存到这台设备的浏览器里。回来后关掉开关解封，计时从封盘处续走、轮到谁还是谁，接着下即可；解封只是解除封盘标记，不会删掉保存，这局会作为进行中的对局继续自动保存。就算中途刷新或关掉了页面，重新打开后棋盘会自动恢复成封盘时的样子（仍是封盘状态），关掉封盘开关继续下。终局之后也可以封盘锁定棋盘：那局的棋谱已经自动存入「历史对局」并保存，刷新后仍在，封盘遮罩上会写明这一点。删除某条历史记录或清空全部历史，只影响历史对局，不会删掉正在进行的对局；换一台设备或换一个浏览器打开则看不到这些保存。</p>
       </div>
 
-      <p class="version">五子棋 · 版本 V1.2 Lovebell版</p>
+      <p class="version">五子棋 · 版本 V1.3 Lovebell版</p>
     </div>
 
     <script>
@@ -780,10 +780,11 @@
             ctx.restore();
           }
 
-          // stones — in review mode only the first reviewLimit moves are shown
+          // stones — in review mode only the first reviewLimit moves are shown,
+          // each labelled with its move number (V1.3); thinking preview stays unlabelled
           if ((reviewPos !== null || thinking) && history) {
             for (var ri = 0; ri < reviewLimit; ri++) {
-              drawStone(history[ri].x, history[ri].y, history[ri].color, 1);
+              drawStone(history[ri].x, history[ri].y, history[ri].color, 1, reviewPos !== null ? ri + 1 : null);
             }
           } else {
             for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
@@ -791,13 +792,24 @@
             }
           }
 
-          // last move marker (in review: the move at the review position)
+          // last move marker (in review: the move at the review position).
+          // In review mode it is a ring around the stone so the move number stays visible (V1.3).
           if (reviewLimit > 0 && history && history.length) {
             var last = history[reviewLimit - 1];
-            ctx.fillStyle = '#c0392b';
-            ctx.beginPath();
-            ctx.arc(px(last.x), py(last.y), Math.max(2.4, cell * 0.13), 0, Math.PI * 2);
-            ctx.fill();
+            if (reviewPos !== null) {
+              ctx.save();
+              ctx.strokeStyle = '#c0392b';
+              ctx.lineWidth = Math.max(2, cell * 0.08);
+              ctx.beginPath();
+              ctx.arc(px(last.x), py(last.y), cell * 0.53, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            } else {
+              ctx.fillStyle = '#c0392b';
+              ctx.beginPath();
+              ctx.arc(px(last.x), py(last.y), Math.max(2.4, cell * 0.13), 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
 
           // winning line (only at the final position)
@@ -817,7 +829,7 @@
           }
         }
 
-        function drawStone(x, y, color, alpha) {
+        function drawStone(x, y, color, alpha, label) {
           var r = cell * 0.46;
           var cx = px(x), cy = py(y);
           ctx.save();
@@ -842,6 +854,18 @@
           ctx.lineWidth = 1;
           ctx.stroke();
           ctx.restore();
+          // move number (V1.3, review mode only): white on black stones, dark on white stones
+          if (label !== undefined && label !== null) {
+            var s = String(label);
+            var fs = cell * (s.length === 1 ? 0.52 : s.length === 2 ? 0.44 : 0.36);
+            ctx.save();
+            ctx.font = 'bold ' + fs + 'px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = color === BLACK ? '#f5f5f5' : '#222222';
+            ctx.fillText(s, cx, cy + fs * 0.05);
+            ctx.restore();
+          }
         }
 
         /* ---------- game logic ---------- */
