@@ -517,7 +517,7 @@
         <p>暂时封盘：下到半途有事离开，打开「历史对局」下方的「暂时封盘」开关即可封盘——棋盘被遮罩锁定，双方计时暂停，落子、悔棋、认输、复盘、切换模式与重新开始都不能操作。封盘的同时，当前对局（棋子、棋谱、悔棋记录、双方已用时、模式与难度、轮到谁走）连同封盘状态会保存到这台设备的浏览器里。回来后关掉开关解封，计时从封盘处续走、轮到谁还是谁，接着下即可；解封只是解除封盘标记，不会删掉保存，这局会作为进行中的对局继续自动保存。就算中途刷新或关掉了页面，重新打开后棋盘会自动恢复成封盘时的样子（仍是封盘状态），关掉封盘开关继续下。终局之后也可以封盘锁定棋盘：那局的棋谱已经自动存入「历史对局」并保存，刷新后仍在，封盘遮罩上会写明这一点。删除某条历史记录或清空全部历史，只影响历史对局，不会删掉正在进行的对局；换一台设备或换一个浏览器打开则看不到这些保存。</p>
       </div>
 
-      <p class="version">五子棋 · 版本 V1.3 Lovebell版</p>
+      <p class="version">五子棋 · 版本 V1.4 Lovebell版</p>
     </div>
 
     <script>
@@ -1122,6 +1122,8 @@
           }
           var restartBtn = document.getElementById('restartBtn');
           if (restartBtn && !thinking) restartBtn.disabled = sealed;
+          if (importRecordBtn && !thinking) importRecordBtn.disabled = sealed;
+          if (importDoBtn && !thinking) importDoBtn.disabled = sealed;
           if (typeof modeAi !== 'undefined' && modeAi && !thinking) {
             modeAi.disabled = sealed;
             mode2p.disabled = sealed;
@@ -1453,10 +1455,24 @@
           var lines = raw.split(/\r?\n/);
           var moves = [];
           var seen = {};
+          var pboard = {};   // 解析期摆盘：用于中段五连校验
+          var firstFiveAt = null;
+          // 仅查新落子所在的四条线，与盘上 checkWin() 同义
+          function fiveOnRecord(bd, x, y, color) {
+            var dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+            for (var di = 0; di < dirs.length; di++) {
+              var dx = dirs[di][0], dy = dirs[di][1], n = 1, nx = x + dx, ny = y + dy;
+              while (bd[nx + ',' + ny] === color) { n++; nx += dx; ny += dy; }
+              nx = x - dx; ny = y - dy;
+              while (bd[nx + ',' + ny] === color) { n++; nx -= dx; ny -= dy; }
+              if (n >= 5) return true;
+            }
+            return false;
+          }
           for (var li = 0; li < lines.length; li++) {
             var line = lines[li];
             if (line.indexOf('悔棋') !== -1) continue;   // 悔棋备注行不是落子
-            var m = line.match(/\(\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\)/);
+            var m = line.match(/\(\s*(\d+)\s*,\s*(\d+)\s*\)/);
             if (!m) continue;
             var x = parseInt(m[1], 10), y = parseInt(m[2], 10);
             var n = moves.length + 1;
@@ -1478,17 +1494,32 @@
             if (color !== expect) {
               return { error: '第 ' + n + ' 手应为' + (expect === BLACK ? '黑' : '白') + '棋，棋谱里写的是' + (color === BLACK ? '黑' : '白') + '棋。' };
             }
-            // 用时：坐标后面的「用时 1.3秒」「1.3s」「1:05」都认，没有就不记
+            // 用时：坐标后面的「用时 1.3秒」「1.3s」「1:05」「1:05:20」都认，没有就不记
             var after = line.slice(m.index + m[0].length);
             var ms = null;
-            var cm = after.match(/(\d+):(\d{2})/);
-            if (cm) {
-              ms = (parseInt(cm[1], 10) * 60 + parseInt(cm[2], 10)) * 1000;
+            var hm = after.match(/(\d+):(\d{2}):(\d{2})/);
+            if (hm) {
+              ms = (parseInt(hm[1], 10) * 3600 + parseInt(hm[2], 10) * 60 + parseInt(hm[3], 10)) * 1000;
             } else {
-              var sm = after.match(/([\d.]+)\s*(?:秒|s)/);
-              if (sm) ms = Math.round(parseFloat(sm[1]) * 1000);
+              var cm = after.match(/(\d+):(\d{2})/);
+              if (cm) {
+                ms = (parseInt(cm[1], 10) * 60 + parseInt(cm[2], 10)) * 1000;
+              } else {
+                var sm = after.match(/(\d+(?:\.\d+)?)\s*(?:秒|s)/);
+                if (sm) {
+                  var sec = parseFloat(sm[1]);
+                  if (isFinite(sec)) ms = Math.round(sec * 1000);
+                }
+              }
             }
             moves.push({ x: x - 1, y: y - 1, color: color, ms: ms });
+            pboard[x + ',' + y] = color;
+            if (firstFiveAt === null && fiveOnRecord(pboard, x, y, color)) {
+              firstFiveAt = { n: n, color: color };
+            }
+          }
+          if (firstFiveAt !== null && firstFiveAt.n < moves.length) {
+            return { error: '第 ' + firstFiveAt.n + ' 手' + (firstFiveAt.color === BLACK ? '黑' : '白') + '棋已经连成五子，棋谱在第 ' + firstFiveAt.n + ' 手后就已分出胜负，后面的手数是多余的。' };
           }
           if (!moves.length) {
             return { error: '没有找到可导入的落子。请粘贴棋谱文本，每手写成「黑 (10,10)」这样的形式。' };
@@ -1515,7 +1546,7 @@
             document.getElementById('whiteCap').textContent = '白棋';
             if (typeof diffBtns !== 'undefined' && diffBtns) {
               for (var db = 0; db < diffBtns.length; db++) {
-                diffBtns[db].setAttribute('aria-pressed', 'false');
+                diffBtns[db].setAttribute('aria-pressed', diffBtns[db].getAttribute('data-diff') === difficulty ? 'true' : 'false');
               }
             }
           }
@@ -1571,12 +1602,12 @@
           currentArchived = false;
           hover = null;
           tt.clear();
-          renderPastGames();
           renderRecord();
           updateStatus();
           updateClocks();
           draw();
-          archiveGame();   // 导入的这局也存入历史对局，刷新后仍在
+          if (gameOver) archiveGame();   // 只有真正终局的导入局才进历史对局；未结束的局由 persistState() 存入进行中对局，刷新不丢
+          renderPastGames();   // 终局导入局归档后才渲染历史列表，否则新记录不会立即显示
           persistState();
           var box = document.querySelector('.board-box');
           if (box && box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -2675,6 +2706,8 @@
           mode2p.disabled = true;
           for (var i = 0; i < diffBtns.length; i++) diffBtns[i].disabled = true;
           if (sealSwitch) sealSwitch.disabled = true;
+          if (importRecordBtn) importRecordBtn.disabled = true;
+          if (importDoBtn) importDoBtn.disabled = true;
           updateStatus();
           if (showTimer === false) {
             turnText.textContent = '电脑思考中…';
@@ -2696,6 +2729,8 @@
             mode2p.disabled = false;
             for (var i = 0; i < diffBtns.length; i++) diffBtns[i].disabled = false;
             if (sealSwitch) sealSwitch.disabled = false;
+            if (importRecordBtn) importRecordBtn.disabled = false;
+            if (importDoBtn) importDoBtn.disabled = false;
             if (sealed) updateSealUI();   // 思考中封盘的，思考结束也别把锁定解开
           }
         }

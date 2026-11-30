@@ -1,5 +1,5 @@
 
-# 五子棋 Lovebell版 V1.3
+# 五子棋 Lovebell版 V1.4
 
 五子棋 Lovebell版 的特点：五档难度、复盘功能、棋谱和历史对局、导入棋谱、防误触确认（针对手机操作）、暂时封盘功能；19 路五子棋，单文件 HTML，离线可用，AI 全在本地运行，不用联网，不用账号。
 
@@ -70,7 +70,7 @@ AI 每局开局有变化：连续开两局，前几步不会完全相同。
 
 ### 版本
 
-当前版本：V1.3 Lovebell版（2026-11-30：复盘模式棋子标手数序号）
+当前版本：V1.4 Lovebell版（2026-11-30：修复 Neon 审计 5 项——导入未结束局不再重复入库、用时解析支持 h:mm:ss 并防 NaN、三位数坐标报错、中段已五连校验、难度高亮与导入按钮禁用同步）
 
 ---
 
@@ -139,4 +139,4 @@ The second switch seals the board temporarily, for when you need to step away mi
 
 ### Version
 
-Current version: V1.3 Lovebell Edition (2026-11-30: move numbers on stones in review mode)
+Current version: V1.4 Lovebell Edition (2026-11-30: fixed 5 Neon audit findings — unfinished imports no longer duplicate in history, time parsing supports h:mm:ss with NaN guard, 3-digit coordinates rejected, mid-game five-in-a-row detected, difficulty highlight and import-button disabling synced)
