@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五子棋复盘：85手胜祖师</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px; background: #f5f1e8; color: #2b2118;
+         font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #7a6a58; font-size: 13px; margin: 0 0 14px; }
+  .layout { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .board-col { flex: 0 0 auto; }
+  canvas { background: #e8c07a; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.18);
+           max-width: 100%; height: auto; display: block; }
+  .controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .controls button { padding: 7px 14px; font-size: 14px; border: 1px solid #c9b48f;
+                     background: #fff8ea; border-radius: 6px; cursor: pointer; }
+  .controls button:hover { background: #f3e6c8; }
+  .controls input[type=range] { flex: 1; min-width: 140px; }
+  .counter { font-weight: 700; font-size: 15px; min-width: 110px; text-align: center; }
+  .caption { margin-top: 10px; padding: 10px 12px; background: #fff8ea; border: 1px solid #e0cfa8;
+             border-radius: 6px; font-size: 14px; line-height: 1.6; max-width: 640px; }
+  .caption b { color: #a33; }
+  aside { flex: 1 1 280px; max-width: 360px; }
+  aside h2 { font-size: 15px; margin: 2px 0 8px; }
+  .keybtn { display: block; width: 100%; text-align: left; margin-bottom: 8px; padding: 9px 11px;
+            font-size: 13.5px; line-height: 1.5; border: 1px solid #d8c49a; background: #fff;
+            border-radius: 6px; cursor: pointer; }
+  .keybtn:hover { border-color: #a33; }
+  .keybtn.active { border-color: #a33; background: #fdeeec; }
+  #movelist { list-style: none; margin: 8px 0 0; padding: 0; max-height: 430px; overflow-y: auto;
+              border: 1px solid #ddd0b5; border-radius: 6px; background: #fff; }
+  #movelist li { padding: 5px 10px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f0e8d5; }
+  #movelist li:nth-child(odd) { background: #fdf9ef; }
+  #movelist li.cur { background: #fde8e0; font-weight: 700; }
+  .dot-b { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+           background: #222; margin-right: 5px; vertical-align: -1px; }
+  .dot-w { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+           background: #fff; border: 1px solid #999; margin-right: 5px; vertical-align: -1px; }
+  .verdict { margin-top: 14px; padding: 12px; background: #fff; border: 1px solid #ddd0b5;
+             border-radius: 6px; font-size: 14px; line-height: 1.7; max-width: 1000px; }
+</style>
+</head>
+<body>
+<h1>五子棋复盘：执黑 85 手胜祖师</h1>
+<p class="sub">2026-12-02 · 人机对战 · 难度：祖师 · 黑棋用时 7:00 · 白棋用时 10:20 · 全局 17:20</p>
+<div class="layout">
+  <div class="board-col">
+    <canvas id="board" width="640" height="640"></canvas>
+    <div class="controls">
+      <button id="firstBtn">⏮ 开局</button>
+      <button id="prevBtn">◀ 上一手</button>
+      <button id="nextBtn">下一手 ▶</button>
+      <button id="lastBtn">终局 ⏭</button>
+      <input type="range" id="slider" min="0" max="85" value="85">
+      <span class="counter" id="counter">第 85 / 85 手</span>
+    </div>
+    <div class="caption" id="caption"></div>
+  </div>
+  <aside>
+    <h2>关键局面</h2>
+    <button class="keybtn" data-move="73" data-key="k73">第 73 手 · 全盘思考最久<br><span style="color:#7a6a58">黑 (16,4)，想了 79 秒；此后黑棋转战左下斜线</span></button>
+    <button class="keybtn" data-move="83" data-key="k83">第 83 手 · 活四成双杀<br><span style="color:#7a6a58">黑 (8,15) 形成活四，两端 (7,16) 与 (12,11) 都是成五点，白只能堵一端</span></button>
+    <button class="keybtn" data-move="85" data-key="win">终局 · 第 85 手黑胜<br><span style="color:#7a6a58">黑 (7,16)，斜线五连 (7,16)–(11,12)</span></button>
+<h2 style="margin-top:14px">棋谱（点一条跳转）</h2>
+    <ol id="movelist"></ol>
+  </aside>
+</div>
+<div class="verdict">
+<b>结论：</b>整盘 85 手逐手验算过：<br>
+· 白棋全盘<b>没有</b>一次直接成五的机会，防守相当到位——三次及时堵住黑棋的成五点：第 40 手 (13,4)、第 50 手 (8,4)、第 52 手 (9,7)。<br>
+· 胜负手在第 83 手：黑 (8,15) 形成活四，两端 (7,16) 与 (12,11) 都是成五点，白只能堵一端；白第 84 手走了 (12,11)，仅用 0.4 秒。第 85 手黑 (7,16)，斜线五连 (7,16)–(11,12)，黑棋获胜。这条斜线黑棋从第 11 手 (11,12) 起布了 74 手；第 73 手黑 (16,4) 是黑棋思考最久的一手（79 秒）。<br>
+黑棋用时 7:00、白棋 10:20，全局 17:20。
+</div>
+<script>
+var MOVES = [[10, 10], [10, 9], [9, 8], [9, 9], [8, 11], [11, 9], [12, 9], [8, 9], [7, 9], [10, 11], [11, 12], [11, 8], [11, 7], [12, 7], [13, 6], [13, 8], [14, 8], [12, 10], [13, 11], [14, 9], [15, 10], [10, 5], [11, 6], [11, 5], [9, 5], [10, 6], [10, 7], [10, 4], [12, 4], [9, 3], [8, 2], [12, 6], [13, 7], [10, 3], [10, 2], [12, 5], [13, 5], [11, 3], [13, 3], [13, 4], [8, 3], [11, 4], [9, 6], [11, 2], [11, 1], [7, 4], [8, 5], [9, 2], [8, 1], [8, 4], [9, 4], [9, 7], [7, 5], [12, 3], [15, 6], [10, 1], [14, 5], [14, 6], [9, 13], [8, 6], [10, 8], [13, 2], [14, 1], [15, 4], [9, 12], [14, 3], [16, 5], [15, 2], [16, 1], [14, 2], [12, 2], [15, 5], [16, 4], [15, 3], [15, 1], [17, 1], [9, 14], [16, 2], [17, 2], [9, 15], [10, 13], [7, 10], [8, 15], [12, 11], [7, 16]];
+var N = 19, SIZE = 640, MARGIN = 32, CELL = 32;
+var cur = 85, showNum = true, keyMode = null, pulse = 0;
+var cv = document.getElementById('board'), ctx = cv.getContext('2d');
+
+var KEYS = {
+  k73: { point: [16,4],
+         text: '第 73 手：黑 (16,4)，全盘思考最久的一手（79 秒）。此后黑棋转战左下，第 77 手 (9,14) 起沿斜线连下四子。' },
+  k83: { point: [8,15], lines: [ [[8,15],[11,12]] ], gap: [7,16],
+         text: '第 83 手：黑 (8,15) 形成活四 [(8,15),(9,14),(10,13),(11,12)]，两端 (7,16) 与 (12,11) 都是成五点，白只能堵一端；白第 84 手走了 (12,11)，仅用 0.4 秒。' },
+  win: { winLine: [[7,16],[11,12]],
+         text: '终局：第 85 手黑 (7,16)，完成斜线五连 (7,16)–(8,15)–(9,14)–(10,13)–(11,12)，黑棋获胜。' }
+};
+
+function px(c) { return MARGIN + (c - 1) * CELL; }
+
+function draw() {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  ctx.fillStyle = '#e8c07a'; ctx.fillRect(0, 0, SIZE, SIZE);
+  // grid
+  ctx.strokeStyle = '#7a5a28'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (var i = 1; i <= 19; i++) {
+    ctx.moveTo(px(1), px(i)); ctx.lineTo(px(19), px(i));
+    ctx.moveTo(px(i), px(1)); ctx.lineTo(px(i), px(19));
+  }
+  ctx.stroke();
+  // coordinates
+  ctx.fillStyle = '#7a5a28'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (var k = 1; k <= 19; k++) {
+    ctx.fillText(k, px(k), MARGIN - 16);
+    ctx.fillText(k, MARGIN - 16, px(k));
+  }
+  // star points
+  ctx.fillStyle = '#7a5a28';
+  [4, 10, 16].forEach(function(a) { [4, 10, 16].forEach(function(b) {
+    ctx.beginPath(); ctx.arc(px(a), px(b), 3.5, 0, 7); ctx.fill();
+  }); });
+  // stones up to cur
+  for (var i = 0; i < cur; i++) {
+    var m = MOVES[i], black = (i % 2 === 0);
+    var x = px(m[0]), y = px(m[1]);
+    ctx.beginPath(); ctx.arc(x, y, 14, 0, 7);
+    ctx.fillStyle = black ? '#1c1c1c' : '#fdfdf8';
+    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 2;
+    ctx.fill(); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.strokeStyle = black ? '#000' : '#999'; ctx.lineWidth = 1; ctx.stroke();
+    if (showNum) {
+      ctx.fillStyle = black ? '#fff' : '#222'; ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(i + 1, x, y + 0.5);
+    }
+    if (i === cur - 1) {
+      ctx.beginPath(); ctx.arc(x, y, 17, 0, 7);
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+  // key overlays
+  if (keyMode && KEYS[keyMode]) {
+    var K = KEYS[keyMode];
+    if (K.winLine) {
+      ctx.beginPath();
+      ctx.moveTo(px(K.winLine[0][0]), px(K.winLine[0][1]));
+      ctx.lineTo(px(K.winLine[1][0]), px(K.winLine[1][1]));
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 4; ctx.stroke();
+    }
+    if (K.lines) {
+      ctx.setLineDash([7, 5]); ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2.5;
+      K.lines.forEach(function(L) {
+        ctx.beginPath(); ctx.moveTo(px(L[0][0]), px(L[0][1])); ctx.lineTo(px(L[1][0]), px(L[1][1])); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+    }
+    if (K.point) {
+      var pr = 17 + 3 * Math.sin(pulse);
+      ctx.beginPath(); ctx.arc(px(K.point[0]), px(K.point[1]), pr, 0, 7);
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(K.point[0]), px(K.point[1]), 5, 0, 7);
+      ctx.fillStyle = '#c0392b'; ctx.fill();
+    }
+    if (K.gap) {
+      ctx.beginPath(); ctx.arc(px(K.gap[0]), px(K.gap[1]), 13, 0, 7);
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#c0392b'; ctx.font = 'bold 11px sans-serif';
+      ctx.fillText('五连点', px(K.gap[0]), px(K.gap[1]) - 22);
+    }
+  }
+}
+
+function render() {
+  draw();
+  document.getElementById('counter').textContent = '第 ' + cur + ' / 85 手';
+  document.getElementById('slider').value = cur;
+  var cap = document.getElementById('caption');
+  if (cur === 0) { cap.innerHTML = '开局前，空棋盘。'; }
+  else {
+    var m = MOVES[cur - 1];
+    var who = (cur % 2 === 1) ? '黑' : '白';
+    var s = '第 ' + cur + ' 手：' + who + ' (' + m[0] + ',' + m[1] + ')';
+    if (keyMode && KEYS[keyMode]) s += '<br><b>' + KEYS[keyMode].text + '</b>';
+    else if (cur === 85) s += '<br><b>黑 (7,16)，斜线五连，黑棋获胜！</b>';
+    cap.innerHTML = s;
+  }
+  var items = document.querySelectorAll('#movelist li');
+  items.forEach(function(li, idx) { li.classList.toggle('cur', idx === cur - 1); });
+  var curLi = document.querySelector('#movelist li.cur');
+  if (curLi) curLi.scrollIntoView({ block: 'nearest' });
+  document.querySelectorAll('.keybtn').forEach(function(b) {
+    b.classList.toggle('active', keyMode && b.dataset.key === keyMode);
+  });
+}
+
+function go(n, key) {
+  cur = Math.max(0, Math.min(85, n));
+  if (key !== undefined) keyMode = key; else if (keyMode) keyMode = null;
+  render();
+}
+
+document.getElementById('prevBtn').onclick = function() { go(cur - 1); };
+document.getElementById('nextBtn').onclick = function() { go(cur + 1); };
+document.getElementById('firstBtn').onclick = function() { go(0); };
+document.getElementById('lastBtn').onclick = function() { go(85, 'win'); };
+document.getElementById('slider').oninput = function(e) { go(parseInt(e.target.value, 10)); };
+document.querySelectorAll('.keybtn').forEach(function(b) {
+  b.onclick = function() { go(parseInt(b.dataset.move, 10), b.dataset.key); };
+});
+
+var ol = document.getElementById('movelist');
+MOVES.forEach(function(m, i) {
+  var li = document.createElement('li');
+  var black = (i % 2 === 0);
+  li.innerHTML = '<span class="' + (black ? 'dot-b' : 'dot-w') + '"></span>' +
+    (i + 1) + '. ' + (black ? '黑' : '白') + ' (' + m[0] + ',' + m[1] + ')' +
+    (i === 84 ? ' ★胜' : '');
+  li.onclick = function() { go(i + 1); };
+  ol.appendChild(li);
+});
+
+setInterval(function() { pulse += 0.25; if (keyMode) draw(); }, 120);
+go(85, 'win');
+</script>
+</body>
+</html>
